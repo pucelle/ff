@@ -593,8 +593,7 @@ export class AnchorAligner {
 		let anchorToAlign = this.reAnchored
 		let anchorRectToAlign = anchorToAlign === this.anchor ? anchorRect : anchorToAlign.getBoundingClientRect()
 
-		let computer = new PositionComputer(this, anchorRect, anchorRectToAlign)
-		let computed = await computer.compute()
+		let computed = await this.computePosition(version, anchorRect, anchorRectToAlign)
 
 		// Barrier DOM Writing here.
 		await barrierDOMWriting()
@@ -635,8 +634,7 @@ export class AnchorAligner {
 		// Barrier DOM Reading here.
 		await barrierDOMReading()
 
-		let computer = new PositionComputer(this, anchorRect)
-		let computed = await computer.compute()
+		let computed = await this.computePosition(version, anchorRect)
 
 		// Do alignment by computation.
 		if (version !== this.alignmentVersion) {
@@ -645,6 +643,16 @@ export class AnchorAligner {
 
 		alignment.align(computed)
 		this.freezer.capturePlacement(computed)
+	}
+
+	/** Let only the active measurement constrain the popup before reading its final bounds. */
+	private computePosition(version: number, anchorRect: DOMRect, anchorRectToAlign = anchorRect) {
+		let computer = new PositionComputer(this, anchorRect, anchorRectToAlign)
+		return computer.compute(height => {
+			if (version === this.alignmentVersion) {
+				this.alignment!.applyHeightLimit(height)
+			}
+		})
 	}
 
 	/** Update alignment class if needed. */

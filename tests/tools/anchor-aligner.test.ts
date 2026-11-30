@@ -83,6 +83,29 @@ describe('AnchorAligner leave positioning', () => {
 		}
 	)
 
+	it('caps tall content and restores the authored maximum after shrink or stop', async () => {
+		let {anchor, target, aligner} = createPopup(false, 'none')
+		target.style.cssText = 'position: fixed; box-sizing: content-box; padding: 10px; max-height: 950px !important'
+		let bounds = vi.mocked(target.getBoundingClientRect)
+		bounds.mockReturnValue(new DOMRect(0, 0, 80, 970))
+		aligner.updateOptions({stickToEdges: true})
+		await aligner.alignTo(anchor)
+
+		expect(target.style.maxHeight).toBe('860px')
+		expect(target.style.height).toBe('')
+
+		bounds.mockReturnValue(new DOMRect(0, 0, 80, 40))
+		await aligner.update()
+		expect(target.style.maxHeight).toBe('950px')
+		expect(target.style.getPropertyPriority('max-height')).toBe('important')
+
+		bounds.mockReturnValue(new DOMRect(0, 0, 80, 970))
+		await aligner.update()
+		expect(target.style.maxHeight).toBe('860px')
+		aligner.stop()
+		expect(target.style.maxHeight).toBe('950px')
+	})
+
 	it('keeps absolute positioning consistent with distinct containing-block offsets', async () => {
 		let {anchor, target, aligner} = createPopup(false, 'none')
 		let container = document.createElement('div')

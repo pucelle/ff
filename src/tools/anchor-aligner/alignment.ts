@@ -14,6 +14,9 @@ export class MeasuredAlignment {
 	/** Previously computed. */
 	private lastComputed: PositionComputed | null = null
 
+	/** Original inline cap while the aligner owns max-height. */
+	private originalMaxHeight: {value: string, priority: string} | null = null
+
 	constructor(aligner: AnchorAligner) {
 		this.aligner = aligner
 		this.target = aligner.target
@@ -26,11 +29,11 @@ export class MeasuredAlignment {
 	 * `align` repetitively with same alignment class will not cause reset.
 	 */
 	reset() {
+		this.resetBeforeAlign()
 		if (!this.lastComputed) {
 			return
 		}
 
-		this.resetBeforeAlign()
 		let targetInUsing = isTargetUsingByAligner(this.target, this.aligner)
 
 		// Absolute element's layout will be affected by parent container.
@@ -51,16 +54,25 @@ export class MeasuredAlignment {
 		}
 	}
 
-	/** Do reset before each time align. */
+	/** Restore the author's cap before measuring natural size or releasing the popup. */
 	resetBeforeAlign() {
-		if (!this.lastComputed) {
-			return
+		if (this.originalMaxHeight) {
+			let {value, priority} = this.originalMaxHeight
+			this.target.style.setProperty('max-height', value, priority)
+			this.originalMaxHeight = null
 		}
+	}
+
+	/** Cap the measured popup while letting shorter content determine its actual height. */
+	applyHeightLimit(height: number) {
+		let style = this.target.style
 		
-		// Restore original target height.
-		if (this.lastComputed.target.limitHeight) {
-			this.target.style.height = ''
+		this.originalMaxHeight ??= {
+			value: style.maxHeight,
+			priority: style.getPropertyPriority('max-height'),
 		}
+
+		style.setProperty('max-height', height + 'px', this.originalMaxHeight.priority)
 	}
 
 	/** 
@@ -69,7 +81,6 @@ export class MeasuredAlignment {
 	 */
 	align(computed: PositionComputed) {
 		this.applyCSSPositionProperties(computed)
-		this.applyTargetProperties(computed)
 		this.applyTriangleProperties(computed)
 		this.lastComputed = computed
 	}
@@ -99,12 +110,6 @@ export class MeasuredAlignment {
 		}
 
 		this.target.style.top = y + 'px'
-	}
-
-	private applyTargetProperties(computed: PositionComputed) {
-		if (computed.target.limitHeight) {
-			this.target.style.height = computed.target.limitHeight + 'px'
-		}
 	}
 
 	private applyTriangleProperties(computed: PositionComputed) {

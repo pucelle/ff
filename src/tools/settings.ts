@@ -37,19 +37,19 @@ export abstract class Settings<O extends object> implements Observed, Connectabl
 		return {...this.defaultData, ...this.data}
 	}
 
-	/** Has specified option by key. */
+	/** Whether the settings contain an explicit value for this key. */
 	has<K extends keyof O>(key: K): boolean {
-		return this.data[key] !== undefined
+		return Object.hasOwn(this.data, key)
 	}
 
-	/** Get option value by key, choose default value if option data doesn't specified it. */
+	/** Read the stored value, falling back to the default only for a missing key. */
 	get<K extends keyof O>(key: K): Observed<O[K]> {
-		return this.data[key] as Observed<O[K]> | undefined ?? this.defaultData[key]!
+		return this.has(key) ? this.data[key] as Observed<O[K]> : this.defaultData[key]
 	}
 
 	/** Modify option key and value pair. */
 	set<K extends keyof O>(key: K, value: O[K]) {
-		if (this.data[key] !== value || typeof value === 'object') {
+		if (!this.has(key) || this.data[key] !== value || typeof value === 'object') {
 			this.data[key] = value
 			this.saveBundler.call()
 		}

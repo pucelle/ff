@@ -58,6 +58,9 @@ export class PositionComputer {
 	private targetBorderTop: number
 	private targetBorderLeft: number
 
+	/** Vertical padding and borders excluded from a content-box CSS max-height. */
+	private heightInsets: number
+
 	constructor(aligner: AnchorAligner, anchorRect: DOMRect, anchorRectToAlign: DOMRect = anchorRect) {
 		this.aligner = aligner
 		this.target = aligner.target
@@ -82,6 +85,9 @@ export class PositionComputer {
 		let targetStyle = getComputedStyle(aligner.target)
 		this.targetBorderTop = parseFloat(targetStyle.borderTopWidth)
 		this.targetBorderLeft = parseFloat(targetStyle.borderLeftWidth)
+		this.heightInsets = targetStyle.boxSizing === 'border-box' ? 0
+			: (parseFloat(targetStyle.paddingTop) || 0) + (parseFloat(targetStyle.paddingBottom) || 0)
+				+ (this.targetBorderTop || 0) + (parseFloat(targetStyle.borderBottomWidth) || 0)
 	}
 
 	/** Must after setting `this.targetRect`. */
@@ -139,7 +145,7 @@ export class PositionComputer {
 	 * Align target after known both rects.
 	 * Note normally all internal methods should not write dom properties.
 	 */
-	async compute(): Promise<PositionComputed> {
+	async compute(applyHeightLimit: (height: number) => void): Promise<PositionComputed> {
 		let computed: PositionComputed = {
 			anchorFaceDirection: this.aligner.anchorFaceDirection,
 			anchorDirection: this.aligner.anchorDirection,
@@ -159,7 +165,7 @@ export class PositionComputer {
 
 		// Do target alignment.
 		// May write and read dom properties.
-		await this.doTargetAlignment(computed)
+		await this.doTargetAlignment(computed, applyHeightLimit)
 
 		// Align `triangle` element.
 		if (this.triangle) {
@@ -201,7 +207,7 @@ export class PositionComputer {
 	 * Do alignment from target to anchor for once.
 	 * It outputs alignment position to `targetRect`.
 	 */
-	private async doTargetAlignment(computed: PositionComputed) {
+	private async doTargetAlignment(computed: PositionComputed, applyHeightLimit: (height: number) => void) {
 		let targetPoint = this.getTargetRelativeAnchorPoint(computed.targetDirection)
 		let anchorPoint = this.getAnchorAbsoluteAnchorPoint(computed.anchorDirection)
 
@@ -212,11 +218,10 @@ export class PositionComputer {
 
 		// If target's height changed, may also cause width get changed.
 		// So force re-layout here.
-		if (computed.target.limitHeight) {
+		if (computed.target.limitHeight !== null) {
 
-			// Barrier DOM Reading here.
 			await barrierDOMWriting()
-			this.target.style.height = computed.target.limitHeight + 'px'
+			applyHeightLimit(computed.target.limitHeight)
 
 			// Barrier DOM Reading here.
 			await barrierDOMReading()
@@ -338,7 +343,7 @@ export class PositionComputer {
 
 		// Apply limited height.
 		if (heightLimited) {
-			computed.target.limitHeight = h
+			computed.target.limitHeight = Math.max(0, h - this.heightInsets)
 		}
 
 		// Now transform to original origin.
