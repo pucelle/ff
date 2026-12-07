@@ -55,7 +55,7 @@ export interface AnchorAlignerOptions {
 	/** 
 	 * Whether can flip target position if available spaces in targeted position is not enough.
 	 * If specifies as `auto`, and has one direction edges collapse, will choose this direction.
-	 * Default value is `auto`, set it to `null` to disable flipping.
+	 * Default value is `auto`, set it to 'none' to disable flipping.
 	 */
 	flipDirection: HVDirection | 'auto' | 'none'
 
@@ -337,7 +337,8 @@ export class AnchorAligner {
 	 */
 	updateOptions(options: Partial<AnchorAlignerOptions> = {}) {
 		let oldOptionsSpecified = !!this.options
-		let newOptions = {...DEFAULT_ANCHOR_ALIGNER_OPTIONS, ...options}
+		let {flipDirection = DEFAULT_ANCHOR_ALIGNER_OPTIONS.flipDirection} = options
+		let newOptions = {...DEFAULT_ANCHOR_ALIGNER_OPTIONS, ...options, flipDirection}
 
 		let changed = !ObjectUtils.deepEqual(this.options, newOptions)
 		if (!changed) {

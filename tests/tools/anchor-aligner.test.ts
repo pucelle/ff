@@ -83,6 +83,30 @@ describe('AnchorAligner leave positioning', () => {
 		}
 	)
 
+	it.each([
+		['auto', true, true],
+		['vertical', true, false],
+		['horizontal', false, true],
+		['none', false, false],
+		[undefined, true, true],
+	] as const)(
+		'applies flipDirection %s independently on both axes', async (flipDirection, vertical, horizontal) => {
+			let {anchor, aligner} = createPopup(false, 'auto')
+			let bounds = new DOMRect(960, 980, 40, 20)
+			vi.mocked(anchor.getBoundingClientRect).mockReturnValue(bounds)
+			vi.mocked(anchor.getClientRects).mockReturnValue([bounds] as any)
+
+			aligner.updateOptions({...aligner.options, position: 'b', flipDirection})
+			await aligner.alignTo(anchor)
+			expect(aligner.flipped.y).toBe(vertical)
+
+			aligner.stop()
+			aligner.updateOptions({...aligner.options, position: 'r', flipDirection})
+			await aligner.alignTo(anchor)
+			expect(aligner.flipped.x).toBe(horizontal)
+		}
+	)
+
 	it('caps tall content and restores the authored maximum after shrink or stop', async () => {
 		let {anchor, target, aligner} = createPopup(false, 'none')
 		target.style.cssText = 'position: fixed; box-sizing: content-box; padding: 10px; max-height: 950px !important'

@@ -268,6 +268,8 @@ export class PositionComputer {
 	 * It outputs alignment position to `targetRect`.
 	 */
 	private alignTargetVertical(computed: PositionComputed) {
+		let flipDirection = this.aligner.options.flipDirection
+		let canFlip = flipDirection === 'auto' || flipDirection === 'vertical'
 
 		// Now transform origin to exclude edge gaps.
 		let dt = this.aligner.edgeGaps.top
@@ -284,7 +286,7 @@ export class PositionComputer {
 			|| computed.anchorFaceDirection === Direction.Center
 				&& computed.anchorDirection.vertical === Direction.Top
 			)
-			&& this.aligner.options.flipDirection !== 'horizontal'
+			&& canFlip
 		) {
 
 			// If ever flipped, next time will also prefer flipping.
@@ -302,7 +304,7 @@ export class PositionComputer {
 			|| computed.anchorFaceDirection === Direction.Center
 				&& computed.anchorDirection.vertical === Direction.Bottom
 			)
-			&& this.aligner.options.flipDirection !== 'horizontal'
+			&& canFlip
 		) {
 			let shouldFlip = this.aligner.flipped.y && spaceTop > spaceBottom
 				|| y + h > dh && spaceTop > spaceBottom * 1.2
@@ -380,6 +382,8 @@ export class PositionComputer {
 	 * It outputs alignment position to `targetRect`.
 	 */
 	private alignTargetHorizontal(computed: PositionComputed) {
+		let flipDirection = this.aligner.options.flipDirection
+		let canFlip = flipDirection === 'auto' || flipDirection === 'horizontal'
 		
 		// Now transform origin to exclude edge gaps.
 		let dl = this.aligner.edgeGaps.left
@@ -395,7 +399,7 @@ export class PositionComputer {
 			|| computed.anchorFaceDirection === Direction.Center
 				&& computed.anchorDirection.horizontal === Direction.Left
 			)
-			&& this.aligner.options.flipDirection !== 'vertical'
+			&& canFlip
 		) {
 			let shouldFlip = this.aligner.flipped.x && spaceRight > spaceLeft
 				|| x < 0 && spaceRight > spaceLeft * 1.2
@@ -412,7 +416,7 @@ export class PositionComputer {
 			|| computed.anchorFaceDirection === Direction.Center
 				&& computed.anchorDirection.horizontal === Direction.Right
 			)
-			&& this.aligner.options.flipDirection !== 'vertical'
+			&& canFlip
 		) {
 			let shouldFlip = this.aligner.flipped.x && spaceLeft > spaceRight
 				|| x > dw - w && spaceLeft > spaceRight * 1.2
