@@ -34,6 +34,9 @@ export class SlideEventProcessor extends EventFirer<SlideEvents> {
 
 	private onTouchStart(e: TouchEvent) {
 		if (e.touches.length !== 1) {
+			if (this.inTouching) {
+				this.onTouchCancel(e)
+			}
 			return
 		}
 
@@ -49,6 +52,7 @@ export class SlideEventProcessor extends EventFirer<SlideEvents> {
 
 		DOMEvents.on(this.el, 'touchmove', this.onTouchMove, this)
 		DOMEvents.on(this.el, 'touchend', this.onTouchEnd, this)
+		DOMEvents.on(this.el, 'touchcancel', this.onTouchCancel, this)
 	}
 
 	private onTouchMove(e: TouchEvent) {
@@ -107,9 +111,17 @@ export class SlideEventProcessor extends EventFirer<SlideEvents> {
 		return correctAngle ? direction : null
 	}
 
+	/** Clear an interrupted gesture and reset any drag translation. */
+	private onTouchCancel(e: TouchEvent) {
+		this.endTouching()
+		this.fire('slide:translate', e, {x: 0, y: 0})
+	}
+
 	private endTouching() {
 		this.latestStartEvent = null
+		DOMEvents.off(this.el, 'touchmove', this.onTouchMove, this)
 		DOMEvents.off(this.el, 'touchend', this.onTouchEnd, this)
+		DOMEvents.off(this.el, 'touchcancel', this.onTouchCancel, this)
 	}
 
 	remove() {
@@ -117,7 +129,7 @@ export class SlideEventProcessor extends EventFirer<SlideEvents> {
 			this.endTouching()
 		}
 
-		DOMEvents.off(this.el, 'touchstart', this.onTouchStart, this)
+		DOMEvents.off(this.el, 'touchstart', this.onTouchStart, this, true)
 	}
 }
 
