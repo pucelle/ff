@@ -7,7 +7,7 @@ import {Coord, BoxOffsetKey} from '../../math'
 export interface SlideEvents {
 
 	/** After sliding enough pixels at a direction on a touch screen. */
-	'slide': (e: TouchEvent, direction: BoxOffsetKey) => void
+	'slide': (e: TouchEvent, direction: BoxOffsetKey, start: Coord) => void
 
 	/** After began sliding and before sliding end. */
 	'slide:translate': (e: TouchEvent, moves: Coord) => void
@@ -88,7 +88,7 @@ export class SlideEventProcessor extends EventFirer<SlideEvents> {
 			&& movesLength >= minimumSlideDistance
 			&& direction
 		) {
-			this.fire('slide', e, direction)
+			this.fire('slide', e, direction, {x: startP.x, y: startP.y})
 		}
 		this.endTouching()
 	}
