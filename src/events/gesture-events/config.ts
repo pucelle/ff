@@ -1,5 +1,5 @@
-/** The default configuration for simulated events. */
-export const SIMULATED_EVENTS_CONFIG = {
+/** The default configuration for gesture events. */
+export const GESTURE_EVENTS_CONFIG = {
 
 	/** How long after pointer down to trigger hold event. */
 	becomeHoldAfterDuration: 500,
@@ -21,8 +21,11 @@ export const SIMULATED_EVENTS_CONFIG = {
 }
 
 
-/** All options for simulated events. */
-export interface SimulatedEventsOptions extends Partial<typeof SIMULATED_EVENTS_CONFIG> {
+/** All options for gesture events. */
+export interface GestureEventsOptions extends Partial<typeof GESTURE_EVENTS_CONFIG> {
+
+	/** Only accept contacts originating at this receiver. */
+	self?: boolean
 
 	/** Whether prevent default. */
 	prevent?: boolean

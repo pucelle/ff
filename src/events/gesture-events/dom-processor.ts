@@ -1,0 +1,78 @@
+import {DOMEvents, EventFirer} from 'lupos'
+import type {GestureEventsOptions} from './config'
+import {type Group, Recognizer} from './recognizer'
+
+
+/** Adapt native touch streams to the same recognizer used by Paint. */
+export class DOMProcessor<E> extends EventFirer<E> {
+
+	/** Touch events stay targeted at the original element for the entire contact. */
+	private el: EventTarget
+	private recognizer: Recognizer<TouchEvent>
+	private options: GestureEventsOptions
+
+	/** Release a cached processor when its last once handler runs. */
+	onEmpty?: () => void
+
+	constructor(el: EventTarget, group: Group, options: GestureEventsOptions = {}) {
+		super()
+		this.el = el
+		this.options = {...options}
+		this.recognizer = new Recognizer(group, this.options, (name, event, ...args) => {
+			if (name === 'hold:end' || this.options.prevent) {
+				event.preventDefault()
+			}
+			if (name === 'hold:end' || this.options.stop) {
+				event.stopPropagation()
+			}
+
+			try {
+				let emitter: EventFirer<any> = this
+				emitter.fire(name, event, ...args)
+			}
+			finally {
+				if (!this.hasListeners()) {
+					this.onEmpty?.()
+				}
+			}
+		})
+
+		for (let type of INPUTS) {
+			DOMEvents.on(el, type, this.receive, this, {passive: false})
+		}
+	}
+
+	/** Route only contacts which began on this element or a descendant. */
+	private receive(event: TouchEvent) {
+		if (event.type === 'touchstart') {
+			if (this.options.self && event.target !== this.el) {
+				return
+			}
+
+			if (this.options.prevent) {
+				event.preventDefault()
+			}
+
+			if (this.options.stop) {
+				event.stopPropagation()
+			}
+		}
+
+		for (let touch of Array.from(event.changedTouches)) {
+			this.recognizer.feed(event.type, event, touch, event.timeStamp, event.changedTouches)
+		}
+	}
+
+	/** Release native listeners and any pending hold timer. */
+	remove() {
+		this.recognizer.reset()
+		
+		for (let type of INPUTS) {
+			DOMEvents.off(this.el, type, this.receive, this)
+		}
+	}
+}
+
+
+/** A cancellation never counts as a successful release. */
+const INPUTS = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const

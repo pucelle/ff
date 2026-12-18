@@ -11,12 +11,12 @@ Most modules have none or few dependencies, which means you can easily **tree-sh
 ## Features
 
 - **Events**
-	- **SimulatedEvents**: bind events like:
+	- **GestureEvents**: bind events like:
 		- `tap`
 		- `double-tap`
-		- `hold`
-		- `pinch`
-		- `slide`
+		- `hold:start` and `hold:end`
+		- `pinch-zoom` and `pinch-transform` with `:start`, `:transform` and `:end` phases
+		- `slide` and `slide:translate`
 
 	- **Math**: Do math calculations, especially geometry calculations, includes:
 		- `Point`
