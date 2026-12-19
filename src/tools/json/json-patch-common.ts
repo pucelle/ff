@@ -4,9 +4,9 @@ import {deepClone} from '../../utils/object-utils'
 /** Values supported in a JSON array, including explicit undefined in local data. */
 export type JSONPatchPrimitive = string | number | boolean | null | undefined
 
-/** 
- * Locate an array member by typed value, typed ID, or original index.
- * 
+/**
+ * Locate an array member by typed value, typed ID, or current index.
+ *
  * `occurrence` is the zero-based count of an identical primitive value. Object IDs must be unique within an array.
  * For [1, 1, 2], the two 1s are addressed as {value: 1, occurrence: 0} and {value: 1, occurrence: 1}.
  */
@@ -15,7 +15,7 @@ export type JSONArrayMember =
 	| {readonly id: string | number}
 	| {readonly index: number}
 
-/** A field name or a stable array member selector. */
+/** Field names and current array member selectors. */
 export type JSONPatchPath = readonly (string | JSONArrayMember)[]
 
 /** A nonnegative index positions an item; 0 is head and -1 is tail. */
@@ -25,13 +25,18 @@ export type JSONArrayPosition =
 	| {readonly after: JSONArrayMember}
 
 /** A set of changes to JSON-like data. */
-export type JSONPatch = (
+export type JSONPatch = JSONPatchChange[]
+
+
+/** Each operation resolves its selectors against the preceding operation's result. */
+export type JSONPatchChange =
 	| {type: 'set', path: JSONPatchPath, after: any}
 	| {type: 'delete', path: JSONPatchPath}
 	| {type: 'order', path: JSONPatchPath, after: JSONArrayMember[]}
 	| {type: 'insert', path: JSONPatchPath, value: any, position: JSONArrayPosition}
 	| {type: 'move', path: JSONPatchPath, member: JSONArrayMember, position: JSONArrayPosition}
-)[]
+	| {type: 'splice', path: JSONPatchPath, index: number, deleteCount: number, values: readonly unknown[]}
+
 
 /** The resulting data and patches that restore its previous state. */
 export interface JSONPatchApplyResult<T> {
@@ -42,11 +47,27 @@ export interface JSONPatchApplyResult<T> {
 	undo: JSONPatch
 }
 
-/** Options for applying a patch. */
-export interface JSONPatchApplyOptions {
+/** Optional application-specific identity for object members. */
+export type JSONPatchIdentity = (item: Record<string, any>) => string | number | undefined
 
-	/** 
-	 * Provide the complete ancestors when a destination lacks an edited container.
+/** Shared policy for addressing array members. */
+export interface JSONPatchOptions {
+
+	/** Defaults to the object's id field. */
+	identity?: JSONPatchIdentity
+}
+
+/** Options for applying a patch. */
+export interface JSONPatchApplyOptions extends JSONPatchOptions {
+
+	/** Generate inverse changes during application. Defaults to true. */
+	generateUndo?: boolean
+
+	/** Reject invalid targets and roll back the entire batch before notifying listeners. */
+	strict?: boolean
+
+	/**
+	 * Provide the final edited ancestors when a destination lacks an edited container.
 	 * E.g., a patch edits parent.value but the current data has parent: null,
 	 * source: {parent: {value: 2}} lets apply restore parent and continue.
 	 */
@@ -54,28 +75,16 @@ export interface JSONPatchApplyOptions {
 
 	/** Notify after changing an object or array. */
 	onChange?: (target: object, key: string) => void
-
-	/** 
-	 * Use a custom way to identify the object items in an array.
-	 * If not specified, use object id property.
-	 */
-	identity?: (item: Record<string, any>) => string | number | undefined
 }
 
 /** Collection matching policy for comparing object members. */
-export interface JSONPatchCompareOptions {
+export interface JSONPatchCompareOptions extends JSONPatchOptions {
 
 	/**
 	 * Detect changes at any depth. Emit replacement patches no deeper than this depth.
 	 * The root is depth 0.
 	 */
 	maxDepth?: number
-
-	/** 
-	 * Use a custom way to identify the object items in an array.
-	 * If not specified, use object id property.
-	 */
-	identity?: (item: Record<string, any>) => string | number | undefined
 }
 
 
@@ -89,18 +98,14 @@ export function isRecord(value: unknown): value is Record<string, any> {
 	return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** Equality checks key presence as well as values. */
+/** Undefined object fields are absent. Array slots retain their positions. */
 export function sameValue(a: any, b: any): boolean {
 	if (Object.is(a, b)) {
 		return true
 	}
 
 	if (Array.isArray(a) && Array.isArray(b)) {
-		let valuesA = a.filter(value => value !== undefined)
-		let valuesB = b.filter(value => value !== undefined)
-
-		return valuesA.length === valuesB.length
-			&& valuesA.every((value, index) => sameValue(value, valuesB[index]))
+		return a.length === b.length && a.every((value, index) => sameValue(value, b[index]))
 	}
 	else if (isRecord(a) && isRecord(b)) {
 		let keysA = Object.keys(a).filter(key => a[key] !== undefined)
@@ -112,62 +117,6 @@ export function sameValue(a: any, b: any): boolean {
 
 	return false
 }
-
-/** Distinguish numeric and string IDs and repeated primitive values. */
-export function selectors(
-	items: any[],
-	identity?: (item: Record<string, any>) => string | number | undefined
-): JSONArrayMember[] {
-	let occurrences = new Map<string, number>()
-	let ids = new Set<string>()
-
-	return items.map((item, index) => {
-		let member: JSONArrayMember
-
-		if (item === null || typeof item !== 'object') {
-			member = {value: item}
-		}
-		else if (!Array.isArray(item)) {
-			let id = identity ? identity(item) : item.id
-
-			if (typeof id !== 'string' && typeof id !== 'number') {
-				return {index}
-			}
-
-			member = {id}
-			let key = memberKey(member)
-
-			if (ids.has(key)) {
-				throw new Error('Duplicate array member ID: ' + String(id))
-			}
-
-			ids.add(key)
-			return member
-		}
-		else {
-			return {index}
-		}
-
-		let key = memberKey(member)
-		let occurrence = occurrences.get(key) ?? 0
-		occurrences.set(key, occurrence + 1)
-		return {...member, occurrence}
-	})
-}
-
-/** Turn a selector into a stable patch-local token. */
-export function memberKey(member: JSONArrayMember): string {
-	if ('index' in member) {
-		return JSON.stringify(['index', member.index])
-	}
-	else if ('id' in member) {
-		return JSON.stringify(['id', typeof member.id, member.id])
-	}
-	else {
-		return JSON.stringify(['value', typeof member.value, member.value, member.occurrence ?? 0])
-	}
-}
-
 
 /** Container kind changes can require a complete ancestor from the source. */
 export function sameContainer(a: unknown, b: unknown): boolean {

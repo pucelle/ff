@@ -28,12 +28,14 @@ describe('JSONPatcher', () => {
 		expect(applyJSONPatch(result, undo).data).toEqual(before)
 	})
 
-	it('does not patch between missing and undefined values', () => {
+	it('ignores undefined fields but preserves array slots', () => {
 		expect(JSONPatcher.compare({}, {value: undefined})).toEqual([])
 		expect(JSONPatcher.compare({value: undefined}, {})).toEqual([])
 		expect(JSONPatcher.compare({nested: {value: undefined}}, {nested: {}})).toEqual([])
-		expect(JSONPatcher.compare([], [undefined])).toEqual([])
-		expect(JSONPatcher.compare([undefined, 1], [1])).toEqual([])
+		expect(JSONPatcher.compare([], [undefined])).toEqual([{type: 'insert', path: [], position: 0, value: undefined}])
+		expect(JSONPatcher.compare([undefined, 1], [1])).toEqual([
+			{type: 'delete', path: [{value: undefined, occurrence: 0}]},
+		])
 		expect(applyJSONPatch({value: 1}, []).undo).toEqual([])
 	})
 
@@ -211,7 +213,7 @@ describe('JSONPatcher', () => {
 	it('builds replacements and deletions without previous values', () => {
 		let before = {replace: 1, remove: 3}
 		let patch = new JSONPatcher()
-			.replace(['replace'], 2)
+			.set(['replace'], 2)
 			.delete(['remove'])
 			.toPatch()
 		let {data: after, undo} = applyJSONPatch(structuredClone(before), patch)
@@ -234,7 +236,7 @@ describe('JSONPatcher', () => {
 		let patch = new JSONPatcher()
 			.set(['added'], 2)
 			.delete(['removed'])
-			.replace(['changed'], 3)
+			.set(['changed'], 3)
 			.reorder(['items'], [{id: 2}, {id: 1}])
 			.toPatch()
 
@@ -266,7 +268,7 @@ describe('JSONPatcher', () => {
 
 	it('uses undefined as deletion in manual value changes', () => {
 		let data = {value: 1}
-		let patch = new JSONPatcher().replace(['value'], undefined).toPatch()
+		let patch = new JSONPatcher().set(['value'], undefined).toPatch()
 
 		expect(patch).toEqual([{type: 'delete', path: ['value']}])
 		let {undo} = applyJSONPatch(data, patch)

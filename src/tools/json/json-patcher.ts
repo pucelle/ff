@@ -1,12 +1,11 @@
+import {composeJSONPatch, compactJSONPatch} from './json-patch-compactor'
 import {clone} from './json-patch-common'
 import {applyJSONPatch} from './json-patch-applier'
 import {compareJSONPatch} from './json-patch-comparer'
 import {subtractJSONPatch} from './json-patch-subtractor'
 import type {
 	JSONPatch,
-	JSONPatchApplyOptions,
-	JSONPatchApplyResult,
-	JSONPatchCompareOptions,
+	JSONPatchChange,
 	JSONPatchPath,
 	JSONArrayMember,
 	JSONArrayPosition,
@@ -16,101 +15,69 @@ import type {
 /** Compare, construct, subtract, and apply patches to JSON-like data. */
 export class JSONPatcher {
 
-	/** Build a patch from two values. */
-	static compare(before: unknown, after: unknown, options: JSONPatchCompareOptions = {}): JSONPatch {
-		return compareJSONPatch(before, after, options)
-	}
+	/** Compare two JSON values. */
+	static readonly compare = compareJSONPatch
 
-	/** Remove changes covered by a later patch. */
-	static subtract(earlier: JSONPatch, later: JSONPatch, options: JSONPatchCompareOptions = {}): JSONPatch {
-		return subtractJSONPatch(earlier, later, options)
-	}
+	/** Apply an ordered patch to specified data. */
+	static readonly apply = applyJSONPatch
 
-	/** Apply a patch and return the result with patches for undoing it. */
-	static apply<T>(data: T, patch: JSONPatch, options: JSONPatchApplyOptions = {}): JSONPatchApplyResult<T> {
-		return applyJSONPatch(data, patch, options)
-	}
+	/** Combine independent snapshots by flatting and cloning. */
+	static readonly compose = composeJSONPatch
 
-	/** Changes composed through the builder methods. */
+	/** 
+	 * Collapse redundant patch.
+	 * Redundant set get removed.
+	 */
+	static readonly compact = compactJSONPatch
+
+	/** Remove changes covered by later edits. */
+	static readonly subtract = subtractJSONPatch
+
+	/** Changes captured by this builder. */
 	private changes: JSONPatch = []
 
-	/** Record a replacement or deletion when can't do smaller modification. */
-	replace(path: JSONPatchPath, value: any): this {
-		if (value !== undefined) {
-			this.set(path, value)
-		}
-		else {
-			this.delete(path)
-		}
-
+	/** Snapshot mutable paths, selectors and payloads together. */
+	private add(change: JSONPatchChange): this {
+		this.changes.push(clone(change))
 		return this
 	}
 
-	/** Set a field or member. */
-	set(path: JSONPatchPath, value: any): this {
-		if (value !== undefined) {
-			this.changes.push({
-				type: 'set', path,
-				after: clone(value),
-			})
-		}
-		else {
-			this.delete(path)
-		}
-
-		return this
+	/** Undefined deletes a field. */
+	set(path: JSONPatchPath, value: unknown): this {
+		return value === undefined
+			? this.delete(path)
+			: this.add({type: 'set', path, after: value})
 	}
 
 	/** Delete a field or member. */
 	delete(path: JSONPatchPath): this {
-		this.changes.push({
-			type: 'delete',
-			path,
-		})
-
-		return this
+		return this.add({type: 'delete', path})
 	}
 
-	/** Insert an array value at a current member, index, or edge. */
-	insert(path: JSONPatchPath, value: any, position: JSONArrayPosition = -1): this {
-		if (value === undefined) {
-			return this
-		}
-
-		this.changes.push({
-			type: 'insert',
-			path,
-			value: clone(value),
-			position,
-		})
-		return this
+	/** Insert at a current member, index or edge. */
+	insert(path: JSONPatchPath, value: unknown, position: JSONArrayPosition = -1): this {
+		return value === undefined
+			? this
+			: this.add({type: 'insert', path, value, position})
 	}
 
-	/** Move an existing array member relative to another member or edge. */
+	/** Replace a consecutive range. */
+	splice(path: JSONPatchPath, index: number, deleteCount: number, values: readonly unknown[] = []): this {
+		return this.add({type: 'splice', path, index, deleteCount, values})
+	}
+
+	/** Move an existing member. */
 	move(path: JSONPatchPath, member: JSONArrayMember, position: JSONArrayPosition): this {
-		this.changes.push({
-			type: 'move',
-			path,
-			member,
-			position,
-		})
-
-		return this
+		return this.add({type: 'move', path, member, position})
 	}
 
-	/** Record an array ordering change. */
+	/** Place the listed members first in the specified order. */
 	reorder(path: JSONPatchPath, after: JSONArrayMember[]): this {
-		this.changes.push({
-			type: 'order',
-			path,
-			after: clone(after),
-		})
-
-		return this
+		return this.add({type: 'order', path, after})
 	}
 
 	/** Return an independent patch snapshot. */
 	toPatch(): JSONPatch {
-		return [...this.changes]
+		return clone(this.changes)
 	}
 }

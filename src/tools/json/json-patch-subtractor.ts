@@ -1,34 +1,105 @@
-import {memberKey} from './json-patch-common'
+import {getMemberId, memberEquals, pathStartsWith} from './json-patch-member'
 import type {
 	JSONArrayMember,
 	JSONPatch,
-	JSONPatchCompareOptions,
+	JSONPatchChange,
+	JSONPatchOptions,
 	JSONPatchPath,
 } from './json-patch-common'
 
 
 /**
- * Remove earlier changes that a later patch covers.
+ * Remove from earlier changes that a later patch covers and generate a new patch.
  * A partially covered whole-value change is removed because it cannot be split without data.
  */
-export function subtractJSONPatch(
-	earlier: JSONPatch,
+export function subtractJSONPatch<C extends JSONPatchChange>(
+	earlier: readonly C[],
 	later: JSONPatch,
-	options: JSONPatchCompareOptions = {}
-): JSONPatch {
-	return earlier.filter(change => !later.some(next => covers(change, next, options)))
+	options: JSONPatchOptions = {}
+): C[] {
+	let result: C[] = []
+	let shifted: JSONPatchPath[] = []
+
+	for (let change of earlier) {
+		if (later.some(next => covers(change, next, options))
+			|| shifted.some(path => dependsOnPosition(change, path))
+		) {
+			let path = affectedArray(change)
+			if (path) {
+				shifted.push(path)
+			}
+		}
+		else {
+			result.push(change)
+		}
+	}
+
+	return result
+}
+
+/** An omitted member edit can invalidate following indexes and occurrence counts. */
+function affectedArray(change: JSONPatchChange): JSONPatchPath | undefined {
+	if (change.type === 'delete' || change.type === 'set') {
+		return typeof change.path.at(-1) === 'object' ? change.path.slice(0, -1) : undefined
+	}
+	return change.path
+}
+
+/** Check path selectors, move sources, order entries and placement anchors. */
+function dependsOnPosition(change: JSONPatchChange, path: JSONPatchPath): boolean {
+	if (!samePath(change.path, path)) {
+		return usesUnstableMember(change.path, path)
+	}
+
+	if (change.type === 'order') {
+		return change.after.some(member => !('id' in member))
+	}
+
+	if (change.type === 'move' || change.type === 'insert') {
+		if (change.type === 'move' && !('id' in change.member)) {
+			return true
+		}
+
+		let position = change.position
+		if (typeof position === 'number') {
+			return position > 0
+		}
+
+		return !('id' in ('before' in position ? position.before : position.after))
+	}
+
+	return change.type === 'splice'
 }
 
 /** Decide whether a later operation makes an earlier operation unsafe or redundant. */
 function covers(
-	earlier: JSONPatch[number],
-	later: JSONPatch[number],
-	options: JSONPatchCompareOptions
+	earlier: JSONPatchChange,
+	later: JSONPatchChange,
+	options: JSONPatchOptions
 ): boolean {
+	let array = affectedArray(later)
+	if (array && dependsOnPosition(earlier, array)) {
+		return true
+	}
+
+	// Position-based inverses cannot be safely split after an overlapping array edit.
+	if (earlier.type === 'splice') {
+		return pathsOverlap(earlier.path, later.path) || usesUnstableMember(earlier.path, later.path)
+	}
+
+	if (later.type === 'splice') {
+		if (pathStartsWith(earlier.path, later.path)) {
+			return true
+		}
+
+		// A removal may have deleted and replaced even a previously stable ID.
+		return pathStartsWith(later.path, earlier.path) && (later.deleteCount > 0
+			|| later.values.some(value => insertedMemberMatches(value, earlier.path, later.path, options)))
+	}
+
 	if (later.type === 'set' || later.type === 'delete') {
 		if (earlier.type === 'set' || earlier.type === 'delete') {
 			return pathsOverlap(earlier.path, later.path)
-				|| unstableMemberChanged(earlier.path, later.path)
 		}
 		else if (pathStartsWith(later.path, earlier.path)) {
 			return true
@@ -36,11 +107,17 @@ function covers(
 		else if (earlier.type === 'order') {
 			return isDirectMemberPath(later.path, earlier.path)
 		}
-		else if (later.type === 'delete' && earlier.type === 'move') {
-			return samePath(later.path, [...earlier.path, earlier.member])
-		}
-		else if (later.type === 'delete' && earlier.type === 'insert') {
-			return insertedMemberMatches(earlier.value, later.path, earlier.path, options)
+		else if (later.type === 'delete' && isDirectMemberPath(later.path, earlier.path)) {
+			let removed = later.path.at(-1) as JSONArrayMember
+			let position = earlier.position
+			
+			if (typeof position === 'object' && memberEquals(removed, 'before' in position ? position.before : position.after)) {
+				return true
+			}
+
+			return earlier.type === 'move'
+				? memberEquals(removed, earlier.member)
+				: insertedMemberMatches(earlier.value, later.path, earlier.path, options)
 		}
 
 		return false
@@ -48,9 +125,6 @@ function covers(
 
 	if (earlier.type === 'set' || earlier.type === 'delete') {
 		if (pathStartsWith(earlier.path, later.path)) {
-			return true
-		}
-		else if (usesUnstableMember(earlier.path, later.path)) {
 			return true
 		}
 		else if (earlier.type === 'delete' && later.type === 'move') {
@@ -71,18 +145,6 @@ function covers(
 	}
 
 	return false
-}
-
-/** Detect an array edit that can shift an earlier index or primitive occurrence. */
-function unstableMemberChanged(earlier: JSONPatchPath, later: JSONPatchPath): boolean {
-	return earlier.some((part, index) => {
-		if (typeof part === 'string' || 'id' in part) {
-			return false
-		}
-
-		let arrayPath = earlier.slice(0, index)
-		return isDirectMemberPath(later, arrayPath)
-	})
 }
 
 /** Detect a structural operation on an array addressed by an unstable selector. */
@@ -106,7 +168,7 @@ function orderedMemberMatches(
 	}
 
 	let member = path.at(-1) as JSONArrayMember
-	return ordered.some(each => memberKey(each) === memberKey(member))
+	return ordered.some(each => memberEquals(each, member))
 }
 
 /** Match a path to an inserted array member when its identity is available. */
@@ -114,7 +176,7 @@ function insertedMemberMatches(
 	value: any,
 	path: JSONPatchPath,
 	arrayPath: JSONPatchPath,
-	options: JSONPatchCompareOptions
+	options: JSONPatchOptions
 ): boolean {
 	if (!pathStartsWith(arrayPath, path) || path.length <= arrayPath.length) {
 		return false
@@ -129,14 +191,7 @@ function insertedMemberMatches(
 		return true
 	}
 	else if ('id' in part) {
-		if (!value || typeof value !== 'object' || Array.isArray(value)) {
-			return false
-		}
-
-		let id = options.identity ? options.identity(value) : value.id
-
-		return (typeof id === 'string' || typeof id === 'number')
-			&& memberKey(part) === memberKey({id})
+		return getMemberId(value, options.identity) === part.id
 	}
 	else {
 		return (value === null || typeof value !== 'object')
@@ -159,17 +214,4 @@ function pathsOverlap(first: JSONPatchPath, second: JSONPatchPath): boolean {
 /** Compare a whole path using typed array member selectors. */
 function samePath(first: JSONPatchPath, second: JSONPatchPath): boolean {
 	return first.length === second.length && pathStartsWith(first, second)
-}
-
-/** Compare the initial path segments using typed array member selectors. */
-function pathStartsWith(prefix: JSONPatchPath, path: JSONPatchPath): boolean {
-	return prefix.length <= path.length && prefix.every((part, index) => {
-		let other = path[index]
-
-		if (typeof part === 'string' || typeof other === 'string') {
-			return part === other
-		}
-
-		return memberKey(part) === memberKey(other)
-	})
 }
