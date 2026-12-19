@@ -12,7 +12,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	'clone' | 'equals' | 'isI' | 'isZero' | 'isRigid' | 'isSimilar' | 'isSkewed' | 'isMirrored'
 		| 'getDeterminant' | 'getEigenValues' | 'getPrimaryScaling' | 'getSecondaryScaling' | 'multiply'
 		| 'multiplyScalar' | 'preMultiply' | 'translate' | 'translateBy' | 'scale' | 'rotateInDegree'
-		| 'rotate' | 'skewInDegree' | 'skew' | 'inverse' | 'transformPoint' | 'transformVector'
+		| 'rotate' | 'skewInDegree' | 'skew' | 'inverse' | 'tryInverse' | 'transformPoint' | 'transformVector'
 		| 'transformBox' | 'transformSize' | 'mix',
 	'set' | 'reset' | 'copyFrom' | 'multiplySelf' | 'multiplyScalarSelf' | 'preMultiplySelf' | 'translateSelf'
 		| 'translateBySelf' | 'scaleSelf' | 'rotateInDegreeSelf' | 'rotateSelf' | 'skewInDegreeSelf'
@@ -601,6 +601,11 @@ export class Matrix implements MatrixLike, MethodsObserved<
 		return this.clone().invertSelf()
 	}
 
+	/** Return null when a collapsed axis prevents a unique inverse. */
+	tryInverse(): Matrix | null {
+		return this.getDeterminant() ? this.inverse() : null
+	}
+
 	/** Convert to inverse matrix. */
 	invertSelf(): this {
 		let {a, b, c, d, e, f} = this
@@ -702,4 +707,3 @@ export class Matrix implements MatrixLike, MethodsObserved<
 		return {a, b, c, d, e, f}
 	}
 }
-

@@ -4,6 +4,16 @@ import {describe, expect, it} from 'vitest'
 
 describe('Test Matrix', () => {
 
+	it('returns a fresh inverse only for invertible transforms', () => {
+		let matrix = new Matrix(0, 2, -4, 0, 10, 20)
+		let inverse = matrix.tryInverse()!
+		expect(inverse.transformPoint({x: 6, y: 26})).toEqual(new Point(3, 1))
+		expect(inverse.transformVector({x: -4, y: 6})).toEqual(new Vector(3, 1))
+		expect(matrix.a).toBe(0)
+		expect(matrix.b).toBe(2)
+		expect(new Matrix(1, 2, 2, 4, 3, 5).tryInverse()).toBeNull()
+	})
+
 	it('Matrix Static', () => {
 		expect(Matrix.fromString('matrix(1, 0, 0, 1, 1, 1)')).toEqual(new Matrix(1, 0, 0, 1, 1, 1))
 		expect(Matrix.fromBoxPair(new Box(-1, -1, 2, 2), new Box(-1, -1, 4, 4))).toEqual(new Matrix(2, 0, 0, 2, 1, 1))
