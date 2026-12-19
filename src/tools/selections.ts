@@ -1,161 +1,357 @@
-import {MethodsObserved} from 'lupos'
+import {EventFirer, Observed, UnObserved, untracked} from 'lupos'
 
 
-/** Manage selections. */
-export class Selections<T = any> implements MethodsObserved<
-	'hasSelected' | 'hasAnySelected' | 'getSelectedCount' | 'getSelected' | 'getLatestSelected'	| 'getLatestTouched',
-	'select' | 'selectOnly' | 'selectByMouseEvent' | 'limitSelectionAt' | 'deselect' | 'toggleSelect' | 'clear'
-> {
+/** Selection membership change after one microtask. */
+export interface SelectionChange<T> {
 
-	private selected: Set<T> = new Set()
+	/** New members. */
+	added: T[]
+
+	/** Removed members. */
+	removed: T[]
+
+	/** Independent final snapshot. */
+	selected: T[]
+}
+
+/** Batched selection events. */
+export interface SelectionEvents<T> {
+
+	/** After selected. */
+	selected(items: T[]): void
+
+	/** After deselected. */
+	deselected(items: T[]): void
+
+	/** Each time selection change. */
+	'selection-changed'(change: SelectionChange<T>): void
+}
+
+
+/** One ordered membership set and notification batch for all overlapping selections. */
+class SelectionState<T> implements Observed {
+
+	/** Membership in insertion order. */
+	readonly selected: Observed<Set<T>> = new Set<T>()
+
+	/** All active selections, including the unrestricted one. */
+	readonly selections: UnObserved<Set<Selections<T>>> = new Set<Selections<T>>()
+
+	/** Original membership of each changed item in the current batch. */
+	readonly pending: UnObserved<Map<T, boolean>> = new Map<T, boolean>()
+
+	/** Outstanding editing locks. */
+	@untracked
+	locks = 0
+}
+
+
+/** An ordered selection or a live, writable subset of one. */
+export class Selections<T = any> extends EventFirer<SelectionEvents<T>> implements Observed {
+
+	/** Only allocate storage on first use, so creating a subset never allocates a second set. */
+	@untracked
+	private shared?: SelectionState<T>
+
+	/** Restriction inherited by nested subsets. */
+	@untracked
+	private predicate?: (item: T) => boolean
+
+	/** Independent Shift-selection anchor. */
 	private latestTouched: T | null = null
 
-	/** Whether has selected item. */
-	hasSelected(item: T): item is T {
-		return this.selected.has(item as T)
-	}
-
-	/** Whether selected any item. */
-	hasAnySelected(): boolean {
-		return this.selected.size > 0
-	}
-
-	/** Get selected count. */
-	getSelectedCount(): number {
-		return this.selected.size
-	}
-
-	/** Get selected item list. */
-	getSelected(): Iterable<T> {
-		return this.selected
-	}
-
-	/** Get latest selected item. */
-	getLatestSelected(): T | null {
-		let item: T | null = null
-		
-		for (let n of this.selected) {
-			item = n
+	/** Register the unrestricted selection on first use. */
+	private get state(): SelectionState<T> {
+		if (!this.shared) {
+			this.shared = new SelectionState<T>()
+			this.shared.selections.add(this)
 		}
 
-		return item
-	}	
+		return this.shared
+	}
 
-	/** Get latest selected or deselected item. */
-	getLatestTouched(): T | null {
+	/** Create a live subset. Nested predicates retain the outer restriction. */
+	createSubset<U extends T>(predicate: (item: T) => item is U): Selections<U>
+	createSubset(predicate: (item: T) => boolean): Selections<T>
+	createSubset(predicate: (item: T) => boolean): Selections<T> {
+		let outer = this.predicate
+		let subset = new Selections<T>()
+
+		subset.predicate = outer ? item => outer(item) && predicate(item) : predicate
+		subset.shared = this.state
+		subset.shared.selections.add(subset)
+
+		return subset
+	}
+
+	/** Stop receiving changes without disturbing other selections. */
+	dispose() {
+		this.shared?.selections.delete(this)
+	}
+
+	/** Suspend edits across all subsets until the returned function is called. */
+	lock() {
+		let state = this.state
+		let released = false
+		state.locks++
+
+		return () => {
+			if (!released) {
+				released = true
+				state.locks--
+			}
+		}
+	}
+
+	/** Membership in this subset. */
+	hasSelected(item: T): item is T {
+		return this.state.selected.has(item) && this.accepts(item)
+	}
+
+	/** Match all items unless this selection has a restriction. */
+	private accepts(item: T) {
+		return !this.predicate || this.predicate(item)
+	}
+
+	/** Iterate without copying the membership set. */
+	*values(): IterableIterator<T> {
+		for (let item of this.state.selected) {
+			if (this.accepts(item)) {
+				yield item
+			}
+		}
+	}
+
+	/** Independent snapshot for range selection and clipboard commands. */
+	getSelected(): T[] {
+		return [...this.values()]
+	}
+
+	/** Check for any member, including falsy values. */
+	hasAnySelected() {
+		return !this.values().next().done
+	}
+
+	/** Count unrestricted selections in constant time. */
+	getSelectedCount() {
+		if (!this.predicate) {
+			return this.state.selected.size
+		}
+
+		let count = 0
+		for (let _item of this.values()) {
+			count++
+		}
+
+		return count
+	}
+
+	/** First selected item. */
+	getFirstSelected(): T | null {
+		return this.values().next().value ?? null
+	}
+
+	/** Last selected item. */
+	getLatestSelected(): T | null {
+		let latest: T | null = null
+		for (let item of this.values()) {
+			latest = item
+		}
+		return latest
+	}
+
+	/** Anchor for shift selection. */
+	getLatestTouched() {
 		return this.latestTouched
 	}
 
-	/** Select items. */
+	/** Include items in this view. */
 	select(...items: T[]) {
-		for (let item of items) {
-			this.selected.add(item)
-		}
-
-		if (items.length > 0) {
-			this.latestTouched = items[items.length - 1]
-		}
+		this.change(items, true)
 	}
 
-	/** Select only these items. */
+	/** Remove items from this view. */
+	deselect(...items: T[]) {
+		this.change(items, false)
+	}
+
+	/** Replace only this subset. */
 	selectOnly(...items: T[]) {
-		this.selected = new Set(items)
-		
-		if (items.length > 0) {
-			this.latestTouched = items[items.length - 1]
+		this.limitSelectionAt(items)
+		this.select(...items)
+	}
+
+	/** Remove members outside the supplied range. */
+	limitSelectionAt(items: Iterable<T>) {
+		this.change(this.outside(new Set(items)), false, false)
+	}
+
+	/** Stream removal candidates. The mutation applies the subset restriction once. */
+	private *outside(keep: Set<T>) {
+		for (let item of this.state.selected) {
+			if (!keep.has(item)) {
+				yield item
+			}
 		}
 	}
 
-	/** 
-	 * Shift or Ctrl select, or normal select.
-	 * 
-	 * When `selectOnlyIfNoControlKey` is true by default,
-	 * will clear selections if no control key pressing.
-	 * When false, will toggle selection for current item.
-	 */
-	selectByMouseEvent(index: number, allData: T[], e: MouseEvent, selectOnlyIfNoControlKey: boolean = true) {
-		let currentItem = allData[index]
+	/** Toggle and return the resulting state. */
+	toggleSelect(item: T): boolean {
+		this.change([item], !this.hasSelected(item))
+		return this.hasSelected(item)
+	}
 
+	/** Clear only matching members. */
+	clear() {
+		this.change(this.state.selected, false, false)
+	}
+
+	/** Shift selects a range. Ctrl, Meta or disabled exclusive selection toggles one item. */
+	selectByMouseEvent(index: number, allData: T[], e: MouseEvent, selectOnlyIfNoControlKey = true) {
 		if (e.shiftKey) {
-			let previousTouched = this.getLatestTouched()
-			let previousIndex = previousTouched !== null ? allData.indexOf(previousTouched) : -1
-
-			if (previousIndex === -1) {
-				previousIndex = 0
-			}
-
-			let start = Math.min(previousIndex, index)
-			let end = Math.max(previousIndex, index) + 1
-			let itemsInRange = allData.slice(start, end)
-
-			// Ensure item to be latest touched.
-			itemsInRange.push(currentItem)
-
-			if (this.hasSelected(currentItem)) {
-				this.deselect(...itemsInRange)
-			}
-			else {
-				this.select(...itemsInRange)
-			}
+			this.selectRange(index, allData)
 		}
-		else if (e.ctrlKey) {
-			this.toggleSelect(currentItem)
-		}
-		else if (selectOnlyIfNoControlKey) {
-			this.selectOnly(currentItem)
+		else if (e.ctrlKey || e.metaKey || !selectOnlyIfNoControlKey) {
+			this.toggleSelect(allData[index])
 		}
 		else {
-			this.toggleSelect(currentItem)
+			this.selectOnly(allData[index])
 		}
 	}
 
-	/** Limit can select only within these data items. */
-	limitSelectionAt(items: Iterable<T>) {
-		if (this.selected.size === 0) {
+	/** Preserve list order and leave the clicked endpoint as the next anchor. */
+	private selectRange(index: number, allData: T[]) {
+		let anchor = this.getLatestTouched()
+		let from = anchor === null ? 0 : Math.max(0, allData.indexOf(anchor))
+		let range = allData.slice(Math.min(from, index), Math.max(from, index) + 1)
+
+		if (index < from) {
+			range.push(allData[index])
+		}
+
+		this.change(range, !this.hasSelected(allData[index]))
+	}
+
+	/** Update shared membership and touch only matching selections. */
+	private change(items: Iterable<T>, include: boolean, touch = true) {
+		let state = this.state
+		if (state.locks) {
 			return
 		}
 
-		let set = new Set(items)
-		let toRemove: T[] = []
+		for (let item of items) {
+			if (!this.accepts(item)) {
+				continue
+			}
 
-		for (let item of this.selected) {
-			if (!set.has(item)) {
-				toRemove.push(item)
+			if (state.selected.has(item) !== include) {
+				this.updateMembership(item, include)
+			}
+
+			if (touch) {
+				for (let selection of state.selections) {
+					if (selection === this || selection.accepts(item)) {
+						selection.touch(item)
+					}
+				}
+			}
+		}
+	}
+
+	/** Keep anchor changes independent of membership invalidation. */
+	private touch(item: T) {
+		if (this.latestTouched !== item) {
+			this.latestTouched = item
+		}
+	}
+
+	/** Save the original membership once, even if an item changes several times. */
+	private updateMembership(item: T, include: boolean) {
+		let {pending, selected} = this.state
+
+		if (!pending.size) {
+			queueMicrotask(() => this.flush())
+		}
+
+		if (!pending.has(item)) {
+			pending.set(item, !include)
+		}
+
+		if (include) {
+			selected.add(item)
+		}
+		else {
+			selected.delete(item)
+		}
+	}
+
+	/** Compute net changes once and take all snapshots before listeners can edit again. */
+	private flush() {
+		let {pending, selected, selections} = this.state
+		let added: T[] = []
+		let removed: T[] = []
+
+		for (let [item, before] of pending) {
+			if (selected.has(item) !== before) {
+				(before ? removed : added).push(item)
 			}
 		}
 
-		for (let item of toRemove) {
-			this.selected.delete(item)
+		pending.clear()
+
+		if (!added.length && !removed.length) {
+			return
+		}
+
+		let notifications: (() => void)[] = []
+
+		for (let selection of selections) {
+			if (selection.hasListeners()) {
+				let notify = selection.collectChange(added, removed)
+				if (notify) {
+					notifications.push(notify)
+				}
+			}
+		}
+
+		for (let notify of notifications) {
+			notify()
 		}
 	}
 
-	/** Deselect these items. */
-	deselect(...items: T[]) {
-		for (let item of items) {
-			this.selected.delete(item)
+	/** Collect only the requested deltas and snapshots for this selection. */
+	private collectChange(added: T[], removed: T[]) {
+		let snapshot = this.hasListenerType('selection-changed')
+
+		let additions = snapshot || this.hasListenerType('selected')
+			? added.filter(this.accepts, this)
+			: []
+
+		let removals = snapshot || this.hasListenerType('deselected')
+			? removed.filter(this.accepts, this)
+			: []
+
+		if (!additions.length && !removals.length) {
+			return undefined
 		}
 
-		if (items.length > 0) {
-			this.latestTouched = items[items.length - 1]
-		}
+		let selected = snapshot ? this.getSelected() : undefined
+
+		return () => this.fireChange(additions, removals, selected)
 	}
 
-	/** Toggle selecting a item, returns whether selected at last. */
-	toggleSelect(item: T): boolean {
-		if (this.selected.has(item)) {
-			this.deselect(item)
-			return false
+	/** Deliver deltas before the combined change event. */
+	private fireChange(added: T[], removed: T[], selected?: T[]) {
+		if (added.length) {
+			this.fire('selected', added)
 		}
-		else {
-			this.select(item)
-			return true
-		}
-	}
 
-	/** Clear all selections. */
-	clear() {
-		if (this.selected.size > 0) {
-			this.selected.clear()
+		if (removed.length) {
+			this.fire('deselected', removed)
+		}
+
+		if (selected) {
+			this.fire('selection-changed', {added, removed, selected})
 		}
 	}
 }

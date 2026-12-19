@@ -19,6 +19,7 @@
 	"scripts": {
 		"build": "luc -e",
 		"watch": "luc -e -w",
+		"pretest": "npm run build",
 		"test": "vitest",
 		"prepublish": "npm run build"
 	},
