@@ -18,3 +18,4 @@ export * from './json'
 
 export * as ClipboardAPI from './clipboard-api'
 export * as FullscreenAPI from './fullscreen-api'
+export * from './socket'
