@@ -14,6 +14,35 @@ describe('Test Matrix', () => {
 		expect(new Matrix(1, 2, 2, 4, 3, 5).tryInverse()).toBeNull()
 	})
 
+	it('compares the linear part of matrix-like transforms independently of translation', () => {
+		let matrix = new Matrix(2, 3, -1, 4, 5, 6)
+		let shifted = {...matrix.toJSON(), e: -2, f: 10}
+		expect(Matrix.sameLinearPart(matrix, shifted)).toBe(true)
+		expect(matrix.equals(shifted)).toBe(false)
+
+		for (let key of ['a', 'b', 'c', 'd'] as const) {
+			expect(Matrix.sameLinearPart(matrix, {...shifted, [key]: 0})).toBe(false)
+		}
+	})
+
+	it('matches transformed corners for reflected, collapsed, skewed and rotated boxes', () => {
+		let transforms = [
+			Matrix.i(), Matrix.zero(), new Matrix(-2, 0, 0, 3, 10, -20),
+			new Matrix(0, -1, 1, 0, 2, 3), new Matrix(2, 3, -1, 4, 5, 6),
+			new Matrix(0.5, -0.3, 1.2, 0.6, -9, 12),
+		]
+		for (let matrix of transforms) {
+			for (let box of [new Box(1, 2, 3, 4), new Box(-2, 0, -3, 0), new Box(0, 2, 0, -4)]) {
+				let corners = [
+					new Point(box.x, box.y), new Point(box.right, box.y),
+					new Point(box.x, box.bottom), new Point(box.right, box.bottom),
+				]
+				let expected = Box.fromCoords(...corners.map(point => matrix.transformPoint(point)))!
+				expect(matrix.transformBox(box).equals(expected)).toBe(true)
+			}
+		}
+	})
+
 	it('Matrix Static', () => {
 		expect(Matrix.fromString('matrix(1, 0, 0, 1, 1, 1)')).toEqual(new Matrix(1, 0, 0, 1, 1, 1))
 		expect(Matrix.fromBoxPair(new Box(-1, -1, 2, 2), new Box(-1, -1, 4, 4))).toEqual(new Matrix(2, 0, 0, 2, 1, 1))

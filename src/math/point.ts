@@ -1,15 +1,12 @@
-import {MethodsObserved, GetObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
+import type {GetObserved} from 'lupos'
 import * as MathUtils from './math-utils'
 import {Coord, MatrixLike} from './types'
 
 
 /* Represent a point at 2d panel. */
-export class Point implements MethodsObserved<
-	'clone' | 'equals' | 'isZero' | 'round' | 'ceil' | 'floor' | 'add' | 'sub' | 'translate'
-		| 'translateBy' | 'transform' | 'mix' | 'distanceTo' | 'toJSON',
-	'set' | 'reset' | 'copyFrom' | 'roundSelf' | 'ceilSelf' | 'floorSelf' | 'addSelf' | 'subSelf'
-		| 'translateSelf' | 'translateBySelf' | 'mixSelf' | 'transformSelf'
-> {
+@trackMethods
+export class Point {
 
 	/** Make a point from a coord. */
 	static from(coord: GetObserved<Coord>): Point {
@@ -36,18 +33,21 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Set point values. */
+	@writes
 	set(x: number, y: number) {
 		this.x = x
 		this.y = y
 	}
 
 	/** Reset point values to `0`. */
+	@writes
 	reset() {
 		this.x = 0
 		this.y = 0
 	}
 
 	/** Copy values from a coord to current point. */
+	@writes
 	copyFrom(coord: GetObserved<Coord>) {
 		this.x = coord.x
 		this.y = coord.y
@@ -74,6 +74,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Round point values. */
+	@writes
 	roundSelf(): this {
 		this.x = Math.round(this.x)
 		this.y = Math.round(this.y)
@@ -87,6 +88,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Do Math Ceil to point values. */
+	@writes
 	ceilSelf(): this {
 		this.x = Math.ceil(this.x)
 		this.y = Math.ceil(this.y)
@@ -100,6 +102,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Do Math Floor to point values. */
+	@writes
 	floorSelf(): this {
 		this.x = Math.floor(this.x)
 		this.y = Math.floor(this.y)
@@ -113,6 +116,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Add a vector to current point. */
+	@writes
 	addSelf(v: GetObserved<Coord>): this {
 		this.x += v.x
 		this.y += v.y
@@ -126,6 +130,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Subtract a vector from current point. */
+	@writes
 	subSelf(v: GetObserved<Coord>): this {
 		this.x -= v.x
 		this.y -= v.y
@@ -139,6 +144,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Translate current point by x, y value specified. */
+	@writes
 	translateSelf(x: number, y: number): this {
 		this.x += x
 		this.y += y
@@ -152,6 +158,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Translate current point by coord specified. */
+	@writes
 	translateBySelf(coord: GetObserved<Coord>): this {
 		this.x += coord.x
 		this.y += coord.y
@@ -165,6 +172,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Transform current point. */
+	@writes
 	transformSelf(matrix: GetObserved<MatrixLike>): this {
 		let {a, b, c, d, e, f} = matrix
 		let {x, y} = this
@@ -181,6 +189,7 @@ export class Point implements MethodsObserved<
 	}
 
 	/** Mix with another point to self. */
+	@writes
 	mixSelf(p: GetObserved<Point>, pRate: number): this {
 		this.x = this.x * (1 - pRate) + p.x * pRate
 		this.y = this.y * (1 - pRate) + p.y * pRate

@@ -1,9 +1,33 @@
-import {Direction, BoxOffsets, Size, Box, LineSegment, Point} from '../../src'
+import {Matrix, Direction, BoxOffsets, Size, Box, LineSegment, Point} from '../../src'
 import {describe, expect, it} from 'vitest'
 
 
 describe('Test Box', () => {
 	
+	it('accumulates transformed extents with the same empty and alias semantics as unionSelf', () => {
+		let input = new Box(-2, 4, 7, 3)
+		for (let matrix of [Matrix.i(), Matrix.zero(), Matrix.i().scale(-2, 3), new Matrix(2, 1, -3, -4, 6, 8)]) {
+			for (let source of [input, new Box(1, 5, 0, 2), new Box(-4, 0, 2, 0), new Box(3, 4, -3, -2)]) {
+				let original = source.clone()
+				let expected = Box.fromCoords(
+					matrix.transformPoint({x: source.x, y: source.y}),
+					matrix.transformPoint({x: source.right, y: source.y}),
+					matrix.transformPoint({x: source.x, y: source.bottom}),
+					matrix.transformPoint({x: source.right, y: source.bottom}),
+				)!
+				expect(source.transform(matrix)).toEqual(expected)
+				for (let start of [Box.empty(), new Box(3, 4, 6, 5)]) {
+					let result = start.clone()
+					expect(result.unionTransformedBoxSelf(source, matrix)).toBe(result)
+					expect(result).toEqual(start.union(expected))
+				}
+				expect(source).toEqual(original)
+				let alias = source.clone()
+				expect(alias.unionTransformedBoxSelf(alias, matrix)).toEqual(source.union(expected))
+			}
+		}
+	})
+
 	it('Box Static', () => {
 		expect(Box.fromCoords({x: 0, y: 0}, {x: 10, y: 10})).toEqual(new Box(0, 0, 10, 10))
 		expect(Box.fromUnion(new Box(0, 0, 10, 10), new Box(10, 10, 10, 10))).toEqual(new Box(0, 0, 20, 20))

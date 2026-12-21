@@ -1,14 +1,12 @@
-import {MethodsObserved, GetObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
+import type {GetObserved} from 'lupos'
 import type {Direction} from './direction'
 import {BoxOffsetKey} from './types'
 
 
 /** Represents a box offset object, which including top, right, bottom, left values. */
-export class BoxOffsets implements MethodsObserved<
-	'clone' | 'getMaximumAbsoluteValue' | 'collapse' | 'collapseAt' | 'collapseValueBy' | 'collapseValueAt'
-		| 'pickBy' | 'pickAt' | 'multiplyScalar' | 'round' | 'ceil' | 'floor' | 'toJSON' | 'toArray',
-	'reset' | 'set' | 'copyFrom' | 'multiplyScalarSelf' | 'roundSelf' | 'ceilSelf' | 'floorSelf'
-> {
+@trackMethods
+export class BoxOffsets {
 
 	/** All 4 box offset keys. */
 	static Keys: BoxOffsetKey[] = ['top', 'right', 'bottom', 'left']
@@ -42,6 +40,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Reset all values to 0. */
+	@writes
 	reset() {
 		this.top = 0
 		this.right = 0
@@ -50,6 +49,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Reset values. */
+	@writes
 	set(top: number = 0, right: number = top, bottom: number = top, left: number = right) {
 		this.top = top
 		this.right = right
@@ -58,6 +58,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Copy values from another box offsets object. */
+	@writes
 	copyFrom(o: BoxOffsets) {
 		this.top = o.top
 		this.right = o.right
@@ -154,6 +155,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Multiply scalar value to self. */
+	@writes
 	multiplyScalarSelf(factor: number): this {
 		this.top *= factor
 		this.right *= factor
@@ -170,6 +172,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Round all values. */
+	@writes
 	roundSelf(): this {
 		this.top = Math.round(this.top)
 		this.right = Math.round(this.right)
@@ -185,6 +188,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Do Math Ceil for all values. */
+	@writes
 	ceilSelf(): this {
 		this.top = Math.ceil(this.top)
 		this.right = Math.ceil(this.right)
@@ -200,6 +204,7 @@ export class BoxOffsets implements MethodsObserved<
 	}
 
 	/** Do Math Floor for all values. */
+	@writes
 	floorSelf(): this {
 		this.top = Math.floor(this.top)
 		this.right = Math.floor(this.right)

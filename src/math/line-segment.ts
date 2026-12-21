@@ -1,14 +1,12 @@
 import {Vector} from './vector'
 import {Point} from './point'
-import {MethodsObserved, GetObserved} from 'lupos'
+import {reads} from 'lupos'
+import type {GetObserved} from 'lupos'
 import {LineIntersection, normalIntersect} from './helpers/line-intersect'
 
 
 /** Represent a line segment. */
-export class LineSegment implements MethodsObserved<
-	never,
-	'intersect'
-> {
+export class LineSegment {
 
 	/** Make line segment from start and end points. */
 	static fromPoints(point1: GetObserved<Point>, point2: GetObserved<Point>) {
@@ -28,6 +26,7 @@ export class LineSegment implements MethodsObserved<
 	 * Do intersection test with another line segment,
 	 * returns the intersection info.
 	 */
+	@reads
 	intersect(ls: GetObserved<LineSegment>): LineIntersection | null {
 		let result = normalIntersect(this, ls)
 		if (!result) {

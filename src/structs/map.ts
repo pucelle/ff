@@ -1,16 +1,12 @@
-import {MethodsObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
 
 
 /** 
  * `K => V[]` Map Struct.
  * Good for purely adding.
  */
-export class ListMap<K, V> implements MethodsObserved<
-	'keys' | 'valueLists' | 'values' | 'entries' | 'flatEntries' | 'has'
-		| 'hasKey' | 'countOf' | 'valueCount' | 'keyCount' | 'get' | 'clone',
-	'add' | 'addSeveral' | 'addIf' | 'addSeveralIf' | 'set' | 'delete'
-		| 'deleteSeveral' | 'deleteOf' | 'clear'
-> {
+@trackMethods
+export class ListMap<K, V> {
 
 	protected map: Map<K, V[]> = new Map()
 
@@ -97,6 +93,7 @@ export class ListMap<K, V> implements MethodsObserved<
 	 * Note it will not validate whether value exist,
 	 * and will add value repeatedly although it exists.
 	 */
+	@writes
 	add(k: K, v: V) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -113,6 +110,7 @@ export class ListMap<K, V> implements MethodsObserved<
 	 * Note it will not validate whether value exist,
 	 * and will add value repeatedly although it exists.
 	 */
+	@writes
 	addSeveral(k: K, vs: Iterable<V>) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -128,6 +126,7 @@ export class ListMap<K, V> implements MethodsObserved<
 	 * Add a key and a value.
 	 * Note it will validate whether value exist, and ignore if value exists.
 	 */
+	@writes
 	addIf(k: K, v: V) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -143,6 +142,7 @@ export class ListMap<K, V> implements MethodsObserved<
 	 * Add a key and a value.
 	 * Note it will validate whether value exist, and ignore if value exists.
 	 */
+	@writes
 	addSeveralIf(k: K, vs: Iterable<V>) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -158,11 +158,13 @@ export class ListMap<K, V> implements MethodsObserved<
 	}
 
 	/** Set and replace whole value list by associated key. */
+	@writes
 	set(k: K, list: V[]) {
 		return this.map.set(k, list)
 	}
 
 	/** Delete a key value pair. */
+	@writes
 	delete(k: K, v: V) {
 		let values = this.map.get(k)
 		if (values) {
@@ -178,6 +180,7 @@ export class ListMap<K, V> implements MethodsObserved<
 	}
 
 	/** Delete a key and several values. */
+	@writes
 	deleteSeveral(k: K, vs: Iterable<V>): void {
 		let values = this.map.get(k)
 		if (values) {
@@ -195,11 +198,13 @@ export class ListMap<K, V> implements MethodsObserved<
 	}
 
 	/** Delete all values by associated key. */
+	@writes
 	deleteOf(k: K) {
 		this.map.delete(k)
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.map.clear()
 	}
@@ -210,12 +215,8 @@ export class ListMap<K, V> implements MethodsObserved<
  * `K => Set<V>` Map Struct.
  * Good for dynamically adding & deleting.
  */
-export class SetMap<K, V> implements MethodsObserved<
-	'keys' | 'valueLists' | 'values' | 'entries' | 'flatEntries' | 'has'
-		| 'hasKey' | 'countOf' | 'valueCount' | 'keyCount' | 'get' | 'clone',
-	'add' | 'addSeveral' | 'set' | 'delete'
-		| 'deleteSeveral' | 'deleteOf' | 'clear'
-> {
+@trackMethods
+export class SetMap<K, V> {
 
 	protected map: Map<K, Set<V>> = new Map()
 
@@ -298,6 +299,7 @@ export class SetMap<K, V> implements MethodsObserved<
 	}
 
 	/** Add a key value pair. */
+	@writes
 	add(k: K, v: V) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -309,6 +311,7 @@ export class SetMap<K, V> implements MethodsObserved<
 	}
 
 	/** Add a key and several values. */
+	@writes
 	addSeveral(k: K, vs: Iterable<V>) {
 		let values = this.map.get(k)
 		if (!values) {
@@ -323,11 +326,13 @@ export class SetMap<K, V> implements MethodsObserved<
 	}
 
 	/** Set and replace whole value list by associated key. */
+	@writes
 	set(k: K, list: Set<V>) {
 		return this.map.set(k, list)
 	}
 
 	/** Delete a key value pair. */
+	@writes
 	delete(k: K, v: V) {
 		let values = this.map.get(k)
 		if (values) {
@@ -340,6 +345,7 @@ export class SetMap<K, V> implements MethodsObserved<
 	}
 
 	/** Delete a key and several values. */
+	@writes
 	deleteSeveral(k: K, vs: Iterable<V>): void {
 		let values = this.map.get(k)
 		if (values) {
@@ -354,11 +360,13 @@ export class SetMap<K, V> implements MethodsObserved<
 	}
 
 	/** Delete all values by associated key. */
+	@writes
 	deleteOf(k: K) {
 		this.map.delete(k)
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.map.clear()
 	}
@@ -369,12 +377,8 @@ export class SetMap<K, V> implements MethodsObserved<
  * `K1 -> K2 -> V` Map Struct.
  * Index each value by a pair of keys.
  */
-export class PairKeysMap<K1, K2, V> implements MethodsObserved<
-	'firstKeys' | 'secondKeysOf' | 'secondValuesOf' | 'values' | 'entries' | 'flatEntries'
-		| 'secondEntriesOf' | 'has' | 'hasFirstKey' | 'firstKeyCount' | 'secondKeyCountOf'
-		| 'get' | 'getOf' | 'clone',
-	'set' | 'setSecond' | 'delete' | 'deleteOf' | 'clear'
-> {
+@trackMethods
+export class PairKeysMap<K1, K2, V> {
 
 	private map: Map<K1, Map<K2, V>> = new Map()
 
@@ -480,6 +484,7 @@ export class PairKeysMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Set key pair and associated value. */
+	@writes
 	set(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -491,11 +496,13 @@ export class PairKeysMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Replace with first key and associated map of second keys and values. */
+	@writes
 	setSecond(k1: K1, m: Map<K2, V>) {
 		this.map.set(k1, m)
 	}
 
 	/** Delete associated value by key pair. */
+	@writes
 	delete(k1: K1, k2: K2) {
 		let sub = this.map.get(k1)
 		if (sub) {
@@ -508,11 +515,13 @@ export class PairKeysMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete all associated secondary keys and values by first key. */
+	@writes
 	deleteOf(k1: K1) {
 		this.map.delete(k1)
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.map.clear()
 	}
@@ -523,13 +532,8 @@ export class PairKeysMap<K1, K2, V> implements MethodsObserved<
  * `K1 -> K2 -> V[]` Map Struct.
  * Index a value list by a pair of keys.
  */
-export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
-	'firstKeys' | 'secondKeysOf' | 'secondValuesOf' | 'values' | 'entries' | 'flatEntries'
-		| 'secondEntriesOf' | 'has' | 'hasFirstKey' | 'firstKeyCount' | 'secondKeyCountOf'
-		| 'get' | 'getOf' | 'clone',
-	'set' | 'setSecond' | 'add' | 'addSeveral' | 'addIf' | 'addSeveralIf' | 'delete'
-		| 'deleteKeys' | 'deleteFirstKey' | 'clear'
-> {
+@trackMethods
+export class PairKeysListMap<K1, K2, V> {
 
 	protected map: Map<K1, ListMap<K2, V>> = new Map()
 
@@ -669,6 +673,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Set key pair and associated values. */
+	@writes
 	set(k1: K1, k2: K2, v: V[]) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -680,11 +685,13 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Replace with first key and associated map of second keys and values. */
+	@writes
 	setSecond(k1: K1, m: ListMap<K2, V>) {
 		this.map.set(k1, m)
 	}
 
 	/** Add key pair and associated value. */
+	@writes
 	add(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -696,6 +703,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Add a key pair and several values. */
+	@writes
 	addSeveral(k1: K1, k2: K2, vs: Iterable<V>) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -707,6 +715,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Add key pair and associated value if it's not exist yet. */
+	@writes
 	addIf(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1) as ListMap<K2, V>
 		if (!sub) {
@@ -718,6 +727,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Add a key pair and several values. */
+	@writes
 	addSeveralIf(k1: K1, k2: K2, vs: Iterable<V>) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -729,6 +739,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete a key pair and associated value. */
+	@writes
 	delete(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1)
 		if (sub) {
@@ -741,6 +752,7 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete all associated values by key pair. */
+	@writes
 	deleteKeys(k1: K1, k2: K2) {
 		let sub = this.map.get(k1)
 		if (sub) {
@@ -753,11 +765,13 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete associated secondary keys and values by first key. */
+	@writes
 	deleteFirstKey(k1: K1) {
 		this.map.delete(k1)
 	}
 	
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.map.clear()
 	}
@@ -768,13 +782,8 @@ export class PairKeysListMap<K1, K2, V> implements MethodsObserved<
  * `K1 -> K2 -> Set<V>` Map Struct.
  * Index a value set by a pair of keys.
  */
-export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
-'firstKeys' | 'secondKeysOf' | 'secondValuesOf' | 'values' | 'entries' | 'flatEntries'
-	| 'secondEntriesOf' | 'has' | 'hasFirstKey' | 'firstKeyCount' | 'secondKeyCountOf'
-	| 'get' | 'getOf' | 'clone',
-'set' | 'setSecond' | 'add' | 'addSeveral' | 'delete'
-	| 'deleteKeys' | 'deleteFirstKey' | 'clear'
-> {
+@trackMethods
+export class PairKeysSetMap<K1, K2, V> {
 
 	protected map: Map<K1, SetMap<K2, V>> = new Map()
 
@@ -914,6 +923,7 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Set key pair and associated values. */
+	@writes
 	set(k1: K1, k2: K2, v: Set<V>) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -925,11 +935,13 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Replace with first key and associated map of second keys and values. */
+	@writes
 	setSecond(k1: K1, m: SetMap<K2, V>) {
 		this.map.set(k1, m)
 	}
 
 	/** Add key pair and associated value. */
+	@writes
 	add(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -941,6 +953,7 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Add a key pair and several values. */
+	@writes
 	addSeveral(k1: K1, k2: K2, vs: Iterable<V>) {
 		let sub = this.map.get(k1)
 		if (!sub) {
@@ -952,6 +965,7 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 	
 	/** Delete a key pair and associated value. */
+	@writes
 	delete(k1: K1, k2: K2, v: V) {
 		let sub = this.map.get(k1)
 		if (sub) {
@@ -964,6 +978,7 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete all associated values by key pair. */
+	@writes
 	deleteKeys(k1: K1, k2: K2) {
 		let sub = this.map.get(k1)
 		if (sub) {
@@ -976,11 +991,13 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
 	}
 
 	/** Delete associated secondary keys and values by first key. */
+	@writes
 	deleteFirstKey(k1: K1) {
 		this.map.delete(k1)
 	}
 	
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.map.clear()
 	}
@@ -992,11 +1009,8 @@ export class PairKeysSetMap<K1, K2, V> implements MethodsObserved<
  * `L -> R`
  * `R -> L`
  */
-export class TwoWayMap<L, R> implements MethodsObserved<
-	'leftKeys' | 'rightKeys' | 'entries' | 'hasLeft' | 'hasRight' | 'leftKeyCount'
-		| 'rightKeyCount' | 'getByLeft' | 'getByRight' | 'clone',
-	'set' | 'setUnRepeatably' | 'deleteLeft' | 'deleteRight' | 'clear'
-> {
+@trackMethods
+export class TwoWayMap<L, R> {
 
 	private lm: Map<L, R> = new Map()
 	private rm: Map<R, L> = new Map()
@@ -1060,6 +1074,7 @@ export class TwoWayMap<L, R> implements MethodsObserved<
 	 * Set a left and right key pair.
 	 * Note if left or right key is exist, would cause repetitive maps.
 	 */
+	@writes
 	set(l: L, r: R) {
 		this.lm.set(l, r)
 		this.rm.set(r, l)
@@ -1069,6 +1084,7 @@ export class TwoWayMap<L, R> implements MethodsObserved<
 	 * Set a left and right key pair.
 	 * Avoid repetitive map items by pre-clear left and right maps.
 	 */
+	@writes
 	setUnRepeatably(l: L, r: R) {
 		this.deleteLeft(l)
 		this.deleteRight(r)
@@ -1076,6 +1092,7 @@ export class TwoWayMap<L, R> implements MethodsObserved<
 	}
 
 	/** Delete all associated right values by left key. */
+	@writes
 	deleteLeft(l: L) {
 		if (this.hasLeft(l)) {
 			this.rm.delete(this.lm.get(l)!)
@@ -1084,6 +1101,7 @@ export class TwoWayMap<L, R> implements MethodsObserved<
 	}
 
 	/** Delete all associated left values by right key. */
+	@writes
 	deleteRight(r: R) {
 		if (this.hasRight(r)) {
 			this.lm.delete(this.rm.get(r)!)
@@ -1092,6 +1110,7 @@ export class TwoWayMap<L, R> implements MethodsObserved<
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.lm = new Map()
 		this.rm = new Map()
@@ -1104,13 +1123,8 @@ export class TwoWayMap<L, R> implements MethodsObserved<
  * `L -> R[]`
  * `R -> L[]`
  */
-export class TwoWayListMap<L, R> implements MethodsObserved<
-	'leftKeyCount' | 'rightKeyCount' | 'leftKeys' | 'rightKeys' | 'leftValuesOf' | 'rightValuesOf'
-		| 'leftEntries' | 'rightEntries' | 'flatEntries' | 'has' | 'hasLeft' | 'hasRight'
-		| 'countOfLeft' | 'countOfRight' | 'leftKeyCount' | 'rightKeyCount' | 'getByLeft' | 'getByRight'
-		| 'clone',
-	'add' | 'addIf' | 'delete' | 'deleteLeft' | 'deleteRight' | 'replaceLeft' | 'replaceRight' | 'clear'
-> {
+@trackMethods
+export class TwoWayListMap<L, R> {
 
 	protected lm: ListMap<L, R> = new ListMap()
 	protected rm: ListMap<R, L> = new ListMap()
@@ -1215,6 +1229,7 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	 * Add a left and right value as a pair.
 	 * Note it will not validate whether value exist, and will add it repeatedly if it exists.
 	 */
+	@writes
 	add(l: L, r: R) {
 		this.lm.add(l, r)
 		this.rm.add(r, l)
@@ -1224,18 +1239,21 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	 * Add a left and right value as a pair.
 	 * Note it will validate whether value exist, and do nothing if it exists.
 	 */
+	@writes
 	addIf(l: L, r: R) {
 		this.lm.addIf(l, r)
 		this.rm.addIf(r, l)
 	}
 
 	/** Delete a left and right key pair. */
+	@writes
 	delete(l: L, r: R) {
 		this.lm.delete(l, r)
 		this.rm.delete(r, l)
 	}
 
 	/** Delete by left key. */
+	@writes
 	deleteLeft(l: L) {
 		let rs = this.getByLeft(l)
 		if (rs) {
@@ -1248,6 +1266,7 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	}
 
 	/** Delete by right key. */
+	@writes
 	deleteRight(r: R) {
 		let ls = this.getByRight(r)
 		if (ls) {
@@ -1260,6 +1279,7 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	}
 
 	/** Replace left and all it's associated right keys. */
+	@writes
 	replaceLeft(l: L, rs: R[]) {
 		let oldRs = this.lm.get(l)
 
@@ -1293,6 +1313,7 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	}
 
 	/** Replace right and all it's associated left keys. */
+	@writes
 	replaceRight(r: R, ls: L[]) {
 		let oldLs = this.rm.get(r)
 
@@ -1326,6 +1347,7 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.lm.clear()
 		this.rm.clear()
@@ -1338,13 +1360,8 @@ export class TwoWayListMap<L, R> implements MethodsObserved<
  * `L -> Set<R>`
  * `R -> Set<L>`
  */
-export class TwoWaySetMap<L, R> implements MethodsObserved<
-	'leftKeyCount' | 'rightKeyCount' | 'leftKeys' | 'rightKeys' | 'leftValuesOf' | 'rightValuesOf'
-		| 'leftEntries' | 'rightEntries' | 'flatEntries' | 'has' | 'hasLeft' | 'hasRight'
-		| 'countOfLeft' | 'countOfRight' | 'leftKeyCount' | 'rightKeyCount' | 'getByLeft' | 'getByRight'
-		| 'clone',
-	'add' | 'delete' | 'deleteLeft' | 'deleteRight' | 'replaceLeft' | 'replaceRight' | 'clear'
->  {
+@trackMethods
+export class TwoWaySetMap<L, R> {
 
 	protected lm: SetMap<L, R> = new SetMap()
 	protected rm: SetMap<R, L> = new SetMap()
@@ -1449,18 +1466,21 @@ export class TwoWaySetMap<L, R> implements MethodsObserved<
 	 * Add a left and right value as a pair.
 	 * Note it will not validate whether value exist, and will add it repeatedly if it exists.
 	 */
+	@writes
 	add(l: L, r: R) {
 		this.lm.add(l, r)
 		this.rm.add(r, l)
 	}
 
 	/** Delete a left and right key pair. */
+	@writes
 	delete(l: L, r: R) {
 		this.lm.delete(l, r)
 		this.rm.delete(r, l)
 	}
 
 	/** Delete by left key. */
+	@writes
 	deleteLeft(l: L) {
 		let rs = this.getByLeft(l)
 		if (rs) {
@@ -1473,6 +1493,7 @@ export class TwoWaySetMap<L, R> implements MethodsObserved<
 	}
 
 	/** Delete by right key. */
+	@writes
 	deleteRight(r: R) {
 		let ls = this.getByRight(r)
 		if (ls) {
@@ -1485,6 +1506,7 @@ export class TwoWaySetMap<L, R> implements MethodsObserved<
 	}
 
 	/** Replace left and all it's associated right keys. */
+	@writes
 	replaceLeft(l: L, rs: Set<R>) {
 		let oldRs = this.lm.get(l)
 
@@ -1518,6 +1540,7 @@ export class TwoWaySetMap<L, R> implements MethodsObserved<
 	}
 
 	/** Replace right and all it's associated left keys. */
+	@writes
 	replaceRight(r: R, ls: Set<L>) {
 		let oldLs = this.rm.get(r)
 
@@ -1551,6 +1574,7 @@ export class TwoWaySetMap<L, R> implements MethodsObserved<
 	}
 
 	/** Clear all the data. */
+	@writes
 	clear() {
 		this.lm.clear()
 		this.rm.clear()

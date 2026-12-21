@@ -5,7 +5,8 @@ import {computeReAnchoredOrTargetedRect} from '../../src/tools/anchor-aligner/he
 import {barrierDOMWriting} from 'lupos'
 
 
-vi.mock('lupos', () => ({
+vi.mock('lupos', async importOriginal => ({
+	...await importOriginal<typeof import('lupos')>(),
 	barrierDOMReading: vi.fn(async () => {}),
 	barrierDOMWriting: vi.fn(async () => {}),
 }))

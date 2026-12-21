@@ -3,21 +3,14 @@ import {Point} from './point'
 import {Box} from './box'
 import * as MathUtils from './math-utils'
 import {Size} from './size'
-import {MethodsObserved, GetObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
+import type {GetObserved} from 'lupos'
 import {BoxLike, Coord, MatrixLike, SizeLike} from './types'
 
 
 /** Represents a 2D Transform Matrix. */
-export class Matrix implements MatrixLike, MethodsObserved<
-	'clone' | 'equals' | 'isI' | 'isZero' | 'isRigid' | 'isSimilar' | 'isSkewed' | 'isMirrored'
-		| 'getDeterminant' | 'getEigenValues' | 'getPrimaryScaling' | 'getSecondaryScaling' | 'multiply'
-		| 'multiplyScalar' | 'preMultiply' | 'translate' | 'translateBy' | 'scale' | 'rotateInDegree'
-		| 'rotate' | 'skewInDegree' | 'skew' | 'inverse' | 'tryInverse' | 'transformPoint' | 'transformVector'
-		| 'transformBox' | 'transformSize' | 'mix',
-	'set' | 'reset' | 'copyFrom' | 'multiplySelf' | 'multiplyScalarSelf' | 'preMultiplySelf' | 'translateSelf'
-		| 'translateBySelf' | 'scaleSelf' | 'rotateInDegreeSelf' | 'rotateSelf' | 'skewInDegreeSelf'
-		| 'skewSelf' | 'invertSelf' | 'mixSelf'
-> {
+@trackMethods
+export class Matrix implements MatrixLike {
 
 	/** Returns a new Identity Matrix. */
 	static i(): Matrix {
@@ -57,6 +50,12 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	static fromMatrixLike(md: GetObserved<MatrixLike>): Matrix {
 		let {a, b, c, d, e, f} = md
 		return new Matrix(a, b, c, d, e, f)
+	}
+
+	/** Whether two transforms affect vectors identically, ignoring translation. */
+	static sameLinearPart(left: GetObserved<MatrixLike>, right: GetObserved<MatrixLike>): boolean {
+		return left.a === right.a && left.b === right.b
+			&& left.c === right.c && left.d === right.d
 	}
 
 	/** Create a matrix from 2 Coords. */
@@ -258,6 +257,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Set matrix data values. */
+	@writes
 	set(a: number, b: number, c: number, d: number, e: number, f: number) {
 		this.a = a
 		this.b = b
@@ -268,6 +268,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Reset data values to become an Identify Matrix. */
+	@writes
 	reset() {
 		this.a = 1
 		this.b = 0
@@ -278,6 +279,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Copy values from a matrix to current. */
+	@writes
 	copyFrom(m: MatrixLike) {
 		this.a = m.a
 		this.b = m.b
@@ -406,6 +408,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Post / Left multiply `mr`, do `(this * mr)` and apply result to self. */
+	@writes
 	multiplySelf(mr: GetObserved<MatrixLike>): this {
 		let ml = this
 
@@ -432,6 +435,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Multiply with a scalar value to self. */
+	@writes
 	multiplyScalarSelf(scale: number): this {
 		this.a *= scale
 		this.b *= scale
@@ -449,6 +453,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Pre / Right multiply with `ml`, do `(ml * this)` and apply result to self. */
+	@writes
 	preMultiplySelf(ml: GetObserved<MatrixLike>): this {
 		let mr = this
 
@@ -475,6 +480,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Merge a Translate transform to current matrix. */
+	@writes
 	translateSelf(x: number, y: number): this {
 		return this.preMultiplySelf({
 			a: 1,
@@ -492,6 +498,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Merge a Translate transform to current matrix. */
+	@writes
 	translateBySelf(v: GetObserved<Coord>): this {
 		return this.preMultiplySelf({
 			a: 1,
@@ -509,6 +516,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Merge a Scaling transform to current matrix. */
+	@writes
 	scaleSelf(sx: number, sy: number = sx): this {
 		return this.preMultiplySelf({
 			a: sx,
@@ -526,6 +534,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Rotate by angle in degree, in clock-wise direction. */
+	@writes
 	rotateInDegreeSelf(degree: number): this {
 		return this.rotateSelf(MathUtils.degreeToRadians(degree))
 	}
@@ -536,6 +545,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Rotate by angle in radians, in clock-wise direction. */
+	@writes
 	rotateSelf(radians: number): this {
 		let sin = Math.sin(radians),
 			cos = Math.cos(radians)
@@ -564,6 +574,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	 * `degreeX` determines how much rate of y will be added to x.
 	 * `degreeY` determines how much rate of x will be added to y.
 	 */
+	@writes
 	skewInDegreeSelf(degreeX: number, degreeY: number = degreeX): Matrix {
 		return this.skewSelf(MathUtils.degreeToRadians(degreeX), MathUtils.degreeToRadians(degreeY))
 	}
@@ -582,6 +593,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	 * `radiansX` determines how much rate of y will be added to x.
 	 * `radiansY` determines how much rate of x will be added to y.
 	 */
+	@writes
 	skewSelf(radiansX: number, radiansY: number = radiansX): Matrix {
 		let tx = Math.tan(radiansX)
 		let ty = Math.tan(radiansY)
@@ -607,6 +619,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	}
 
 	/** Convert to inverse matrix. */
+	@writes
 	invertSelf(): this {
 		let {a, b, c, d, e, f} = this
 		let m11 = d
@@ -652,14 +665,9 @@ export class Matrix implements MatrixLike, MethodsObserved<
 		)
 	}
 	
-	/** Transform a box to get a new one. */
+	/** Return the axis-aligned bounds without allocating intermediate corner points. */
 	transformBox(box: GetObserved<BoxLike>): Box {
-		let p1 = new Point(box.x, box.y).transformSelf(this)
-		let p2 = new Point(box.x + box.width, box.y).transformSelf(this)
-		let p3 = new Point(box.x, box.y + box.height).transformSelf(this)
-		let p4 = new Point(box.x + box.width, box.y + box.height).transformSelf(this)
-		
-		return Box.fromCoords(p1, p2, p3, p4)!
+		return Box.fromLike(box).transformSelf(this)
 	}
 
 	/** Transform a size to get a new one. */
@@ -682,6 +690,7 @@ export class Matrix implements MatrixLike, MethodsObserved<
 	 * Mix with another matrix to self.
 	 * @param rate is the mix rate of `m`.
 	 */
+	@writes
 	mixSelf(m: GetObserved<MatrixLike>, rate: number): this {
 		let selfRate = 1 - rate
 

@@ -6,24 +6,14 @@ import {Point} from './point'
 import {Size} from './size'
 import {Vector} from './vector'
 import type {Matrix} from './matrix'
-import {MethodsObserved, GetObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
+import type {GetObserved} from 'lupos'
 import {BoxLike, Coord, HVDirection} from './types'
 
 
 /** Represent a rectangle bounding box. */
-export class Box implements BoxLike, MethodsObserved<
-	'isIntersectWith' | 'isIntersectWithAtHV' | 'round' | 'ceil' | 'floor' | 'equals' | 'edges' | 'size' | 'paddingTo'
-		| 'union' | 'intersect' | 'intersectAtHV' | 'difference' | 'unionAtHV' | 'unionAt' | 'expand'
-		| 'expandByBoxOffsets' | 'expandToContain' | 'translate' | 'translateBy' | 'transform'
-		| 'anchorPointAt' | 'anchorPointByVector' | 'containsPoint' | 'containsPointAfterExpanded'
-		| 'containsBox' | 'getCornerPoints' | 'minDistancedVectorToPoint' | 'minDistancedDirectionToBox'
-		| 'minDistancedVectorToBox' | 'minBouncedVectorToPoint' | 'minBouncedDirectionToBox'
-		| 'minBouncedVectorToBox' | 'distanceToPoint' | 'distanceToBox' | 'toJSON',
-	'set' | 'reset' | 'copyFrom' | 'roundSelf' | 'ceilSelf' | 'floorSelf' | 'unionSelf'
-		| 'intersectSelf' | 'intersectAtHVSelf' | 'differenceSelf' | 'unionAtHVSelf' | 'unionAtSelf' | 'expandSelf'
-		| 'expandByBoxOffsetsSelf' | 'expandToContainSelf' | 'translateSelf' | 'translateBySelf'
-		| 'transformSelf'
->  {
+@trackMethods
+export class Box implements BoxLike {
 
 	/** Empty box. */
 	static empty(): Box {
@@ -148,6 +138,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Set box values. */
+	@writes
 	set(x: number, y: number, width: number, height: number) {
 		this.x = x
 		this.y = y
@@ -156,6 +147,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Reset position and size values to become an empty box. */
+	@writes
 	reset() {
 		this.x = 0
 		this.y = 0
@@ -164,6 +156,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Copy values from a box to current. */
+	@writes
 	copyFrom(b: Box) {
 		this.x = b.x
 		this.y = b.y
@@ -208,6 +201,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Round both position and size. */
+	@writes
 	roundSelf(): this {
 		let {x: left, y: top, right, bottom} = this
 		left = Math.round(left)
@@ -229,6 +223,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Do Math Ceil to position and size. */
+	@writes
 	ceilSelf(): this {
 		let {x: left, y: top, right, bottom} = this
 		left = Math.floor(left)
@@ -250,6 +245,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Do Math Floor to position and size. */
+	@writes
 	floorSelf(): this {
 		let {x: left, y: top, right, bottom} = this
 		left = Math.ceil(left)
@@ -315,23 +311,9 @@ export class Box implements BoxLike, MethodsObserved<
 	 * Union with another box.
 	 * Note only box has any space will be union with.
 	 */
+	@writes
 	unionSelf(b: GetObserved<Box>): this {
-		if (this.empty) {
-			this.copyFrom(b)
-		}
-		else if (!b.empty) {
-			let left = Math.min(this.x, b.x)
-			let top = Math.min(this.y, b.y)
-			let right = Math.max(this.right, b.right)
-			let bottom = Math.max(this.bottom, b.bottom)
-			
-			this.x = left
-			this.y = top
-			this.width = right - left
-			this.height = bottom - top
-		}
-
-		return this
+		return includeRect(this, b.x, b.y, b.width, b.height, true)
 	}
 
 	/** Intersect with another box, returns a new box. */
@@ -340,6 +322,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Intersect with another box. */
+	@writes
 	intersectSelf(b: GetObserved<Box>): this {
 		let left = Math.max(this.x, b.x)
 		let top = Math.max(this.y, b.y)
@@ -360,6 +343,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Difference to another box, exclude the part belong to `b`. */
+	@writes
 	differenceSelf(b: GetObserved<Box>): this {
 		let intersected = this.intersect(b)
 
@@ -405,6 +389,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Intersect with another box at horizontal or vertical direction. */
+	@writes
 	intersectAtHVSelf(b: GetObserved<Box>, hvDirection: HVDirection): this {
 		if (hvDirection === 'horizontal') {
 			let left = Math.max(this.x, b.x)
@@ -430,6 +415,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Union with another box at horizontal or vertical direction. */
+	@writes
 	unionAtHVSelf(b: GetObserved<Box>, hvDirection: HVDirection): this {
 		if (hvDirection === 'horizontal') {
 			let left = Math.min(this.x, b.x)
@@ -455,6 +441,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Union with another box, at horizontal or vertical direction. */
+	@writes
 	unionAtSelf(b: GetObserved<Box>, direction: Direction): this {
 		let {x: left, y: top, right, bottom} = this
 
@@ -486,6 +473,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Expand by pixels in 4 directions. */
+	@writes
 	expandSelf(top: number = 0, right: number = top, bottom: number = top, left: number = right): this {
 		this.x = this.x - left
 		this.y = this.y - top
@@ -501,6 +489,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Expand by a box edge distances object. */
+	@writes
 	expandByBoxOffsetsSelf(o: GetObserved<BoxOffsets>): Box {
 		let {top, right, bottom, left} = o
 		this.x = this.x - left
@@ -517,6 +506,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Expand to contain a point. */
+	@writes
 	expandToContainSelf(p: GetObserved<Point>): this {
 		let x = Math.min(this.x, p.x)
 		let y = Math.min(this.y, p.y)
@@ -537,6 +527,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Do translate to current. */
+	@writes
 	translateSelf(x: number, y: number): this {
 		this.x += x
 		this.y += y
@@ -550,6 +541,7 @@ export class Box implements BoxLike, MethodsObserved<
 	}
 
 	/** Do translate to current. */
+	@writes
 	translateBySelf(vector: Coord): this {
 		this.x += vector.x
 		this.y += vector.y
@@ -562,31 +554,16 @@ export class Box implements BoxLike, MethodsObserved<
 		return this.clone().transformSelf(matrix)
 	}
 
-	/** Transform current box. */
+	/** Transform the receiver using its original coordinates. */
+	@writes
 	transformSelf(matrix: GetObserved<Matrix>): this {
-		let p1 = new Point(this.x, this.y).transformSelf(matrix)
-		let p2 = new Point(this.right, this.y).transformSelf(matrix)
-		let p3 = new Point(this.x, this.bottom).transformSelf(matrix)
-		let p4 = new Point(this.right, this.bottom).transformSelf(matrix)
-		
-		let left = p1.x
-		let top = p1.y
-		let right = p1.x
-		let bottom = p1.y
+		return applyTransform(this, this, matrix, false)
+	}
 
-		for (let p of [p2, p3, p4]) {
-			left = Math.min(left, p.x)
-			top = Math.min(top, p.y)
-			right = Math.max(right, p.x)
-			bottom = Math.max(bottom, p.y)
-		}
-
-		this.x = left
-		this.y = top
-		this.width = right - left
-		this.height = bottom - top
-
-		return this
+	/** Expand by a transformed box without allocating a matrix, box or corner points. */
+	@writes
+	unionTransformedBoxSelf(box: GetObserved<BoxLike>, matrix: GetObserved<Matrix>): this {
+		return applyTransform(this, box, matrix, true)
 	}
 
 	/** Get the anchor point from direction. */
@@ -794,4 +771,55 @@ export class Box implements BoxLike, MethodsObserved<
 			height: this.height,
 		}
 	}
+}
+
+
+/** Read all coordinates before writing so the input may be the receiver itself. */
+function applyTransform<T extends Box>(dest: T, box: BoxLike, matrix: Matrix, merge: boolean): T {
+	let {a, b, c, d, e, f} = matrix
+	let {x, y, width, height} = box
+	let right = x + width
+	let bottom = y + height
+
+	if (b === 0 && c === 0 && Number.isFinite(right) && Number.isFinite(bottom)) {
+		let x1 = a * x + e
+		let x2 = a * right + e
+		let y1 = d * y + f
+		let y2 = d * bottom + f
+		return includeRect(dest, Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1), merge)
+	}
+
+	// Each axis reaches its extrema at the independent extrema of its two terms.
+	let ax = a * x, ar = a * right
+	let cy = c * y, cb = c * bottom
+	let bx = b * x, br = b * right
+	let dy = d * y, db = d * bottom
+	let left = Math.min(ax, ar) + Math.min(cy, cb) + e
+	let top = Math.min(bx, br) + Math.min(dy, db) + f
+
+	return includeRect(
+		dest,
+		left,
+		top,
+		Math.max(ax, ar) + Math.max(cy, cb) + e - left,
+		Math.max(bx, br) + Math.max(dy, db) + f - top,
+		merge
+	)
+}
+
+
+/** Replace or expand the receiver, including zero-width or zero-height line bounds. */
+function includeRect<T extends Box>(dest: T, x: number, y: number, width: number, height: number, merge: boolean): T {
+	if (!merge || dest.empty) {
+		dest.set(x, y, width, height)
+	}
+	else if (!(width <= 0 && height <= 0)) {
+		let left = Math.min(dest.x, x)
+		let top = Math.min(dest.y, y)
+		let right = Math.max(dest.right, x + width)
+		let bottom = Math.max(dest.bottom, y + height)
+		dest.set(left, top, right - left, bottom - top)
+	}
+
+	return dest
 }

@@ -1,11 +1,10 @@
-import {MethodsObserved, GetObserved} from 'lupos'
+import {trackMethods, writes} from 'lupos'
+import type {GetObserved} from 'lupos'
 import {MatrixLike, SizeLike} from './types'
 
 
-export class Size implements MethodsObserved<
-	'clone' | 'round' | 'ceil' | 'floor' | 'equals' | 'transform' | 'toJSON',
-	'set' | 'reset' | 'copyFrom' | 'roundSelf' | 'ceilSelf' | 'floorSelf' | 'transformSelf'
-> {
+@trackMethods
+export class Size {
 
 	/** Make a size object, from a size-like object, such as `Box`. */
 	static fromLike(sizeLike: GetObserved<SizeLike>): Size {
@@ -32,18 +31,21 @@ export class Size implements MethodsObserved<
 	}
 
 	/** Set size values. */
+	@writes
 	set(width: number, height: number) {
 		this.width = width
 		this.height = height
 	}
 
 	/** Reset size values to become zero. */
+	@writes
 	reset() {
 		this.width = 0
 		this.height = 0
 	}
 
 	/** Copy values from a size to current. */
+	@writes
 	copyFrom(s: GetObserved<SizeLike>) {
 		this.width = s.width
 		this.height = s.height
@@ -60,6 +62,7 @@ export class Size implements MethodsObserved<
 	}
 
 	/** Round size values. */
+	@writes
 	roundSelf(): this {
 		this.width = Math.round(this.width)
 		this.height = Math.round(this.height)
@@ -73,6 +76,7 @@ export class Size implements MethodsObserved<
 	}
 
 	/** Do Math Ceil to size values. */
+	@writes
 	ceilSelf(): this {
 		this.width = Math.ceil(this.width)
 		this.height = Math.ceil(this.height)
@@ -86,6 +90,7 @@ export class Size implements MethodsObserved<
 	}
 
 	/** Do Math Floor to size values. */
+	@writes
 	floorSelf(): this {
 		this.width = Math.floor(this.width)
 		this.height = Math.floor(this.height)
@@ -105,6 +110,7 @@ export class Size implements MethodsObserved<
 	}
 
 	/** Transform current size to get a new one. */
+	@writes
 	transformSelf(matrix: GetObserved<MatrixLike>): this {
 		let {a, b, c, d} = matrix
 		let {width, height} = this

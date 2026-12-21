@@ -1,18 +1,16 @@
 // Reference to https://math.stackexchange.com/questions/374881/recursive-formula-for-variance
 
-import {MethodsObserved} from 'lupos'
+import {writes} from 'lupos'
 
 
 /** Do statistic for average and variance, every time update a value, output new average value and variance. */
-export class RecursiveVariance implements MethodsObserved<
-	never,
-	'update'
->{
+export class RecursiveVariance {
 
 	n = 0
 	average: number = 0
 	variance = 0
 
+	@writes
 	update(x: number) {
 		let n = this.n
 		let prevAvg = this.average
@@ -27,14 +25,12 @@ export class RecursiveVariance implements MethodsObserved<
 
 
 /** Do statistic for average value, every time update a value, output new average value. */
-export class RecursiveAverage implements MethodsObserved<
-	never,
-	'update'
-> {
+export class RecursiveAverage {
 
 	n = 0
 	average: number = 0
 
+	@writes
 	update(x: number) {
 		let n = this.n
 		let prevAvg = this.average
