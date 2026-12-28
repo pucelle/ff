@@ -63,9 +63,14 @@ export class DOMProcessor<E> extends EventFirer<E> {
 		}
 	}
 
+	/** End the current contact sequence without removing subscriptions. */
+	cancel() {
+		this.recognizer.reset()
+	}
+
 	/** Release native listeners and any pending hold timer. */
 	remove() {
-		this.recognizer.reset()
+		this.cancel()
 		
 		for (let type of INPUTS) {
 			DOMEvents.off(this.el, type, this.receive, this)

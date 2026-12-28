@@ -62,6 +62,17 @@ export function once<T extends EventType>(el: EventTarget, type: T, handler: Eve
 }
 
 
+/** Cancel all contacts, pending holds and tap history when a target leaves its tree. */
+export function cancel(el: EventTarget) {
+	let entries = PROCESSORS.get(el)
+	if (entries) {
+		for (let {processor} of entries) {
+			processor.cancel()
+		}
+	}
+}
+
+
 /** Removing an absent registration must not allocate a recognizer. */
 export function off<T extends EventType>(el: EventTarget, type: T, handler: Events[T], scope: any = null) {
 	let entries = PROCESSORS.get(el)
