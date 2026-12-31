@@ -45,6 +45,9 @@ export interface JSONPatchApplyResult<T> {
 
 	/** Apply these patches to restore the state before this application. */
 	undo: JSONPatch
+
+	/** Restores the original references once, before any subsequent edits. */
+	rollback?: () => void
 }
 
 /** Optional application-specific identity for object members. */
@@ -65,6 +68,9 @@ export interface JSONPatchApplyOptions extends JSONPatchOptions {
 
 	/** Reject invalid targets and roll back the entire batch before notifying listeners. */
 	strict?: boolean
+
+	/** Retains the rollback of a successful strict application for an enclosing transaction. */
+	retainRollback?: boolean
 
 	/**
 	 * Provide the final edited ancestors when a destination lacks an edited container.

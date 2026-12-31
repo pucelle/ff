@@ -4,6 +4,7 @@ import {ValueListUtils} from '../utils'
 
 /**
  * Locate the x rate, at which the rate of the integral value equals `y`.
+ * Returns `0` when the total is zero.
  * @param yRate The integral rate betweens 0~1.
  * @param integrogram Integrogram consist of accumulate values, first value `0` is dropped.
  * 
@@ -12,11 +13,9 @@ import {ValueListUtils} from '../utils'
  * Locate `yRate`=0.666: Integral Value is 6 * 0.666 = 4, interpolate between 3 and 5, then got `x=1.5/3 = 0.5`.
  */
 export function lookupXRateByYRate(yRate: number, integrogram: number[]): number {
-	if (integrogram.length === 0) {
-		return 0
-	}
-
-	if (yRate <= 0) {
+	let count = integrogram.length
+	let total = integrogram[count - 1]
+	if (count === 0 || total === 0 || yRate <= 0) {
 		return 0
 	}
 
@@ -24,8 +23,6 @@ export function lookupXRateByYRate(yRate: number, integrogram: number[]): number
 		return 1
 	}
 
-	let count = integrogram.length
-	let total = integrogram[count - 1]
 	let integralValue = yRate * total
 	let index = ValueListUtils.binaryFindInsertIndex(integrogram, integralValue)
 
@@ -44,6 +41,7 @@ export function lookupXRateByYRate(yRate: number, integrogram: number[]): number
 /**
  * Provide the x rate value, get the y value by an integrogram of y values.
  * 
+ * Returns `0` when the total is zero.
  * @param xRate The x value betweens 0~1.
  * @param integrogram Integrogram consist of accumulate y values, first value `0` is dropped.
  * 
@@ -54,11 +52,8 @@ export function lookupXRateByYRate(yRate: number, integrogram: number[]): number
  * ```
  */
 export function lookupYRateByXRate(xRate: number, integrogram: number[]): number {
-	if (integrogram.length === 0) {
-		return 0
-	}
-
-	if (xRate <= 0) {
+	let total = integrogram[integrogram.length - 1]
+	if (integrogram.length === 0 || total === 0 || xRate <= 0) {
 		return 0
 	}
 	
@@ -66,7 +61,6 @@ export function lookupYRateByXRate(xRate: number, integrogram: number[]): number
 		return 1
 	}
 
-	let total = integrogram[integrogram.length - 1]
 	let index = xRate * integrogram.length - 1
 	let lowerIndex = Math.floor(index)
 	let upperIndex = lowerIndex + 1

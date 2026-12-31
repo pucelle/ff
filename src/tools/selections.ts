@@ -127,6 +127,28 @@ export class Selections<T = any> extends EventFirer<SelectionEvents<T>> implemen
 		return [...this.values()]
 	}
 
+	/** Saves the selection order and the independent Shift anchors affected by a temporary edit. */
+	snapshot(): {items: T[], restore: () => void} {
+		let items = this.getSelected()
+		let anchors = Array.from(this.state.selections, selection => [selection, selection.latestTouched] as const)
+
+		return {
+			items,
+			restore: () => {
+				if (this.state.locks) {
+					return
+				}
+
+				this.clear()
+				this.change(items, true, false)
+
+				for (let [selection, anchor] of anchors) {
+					selection.latestTouched = anchor
+				}
+			},
+		}
+	}
+
 	/** Check for any member, including falsy values. */
 	hasAnySelected() {
 		return !this.values().next().done
@@ -165,25 +187,37 @@ export class Selections<T = any> extends EventFirer<SelectionEvents<T>> implemen
 		return this.latestTouched
 	}
 
-	/** Include items in this view. */
-	select(...items: T[]) {
+	/** Selects matching items from an iterable. Pass a single item as `[item]`. */
+	select(items: Iterable<T>) {
 		this.change(items, true)
 	}
 
-	/** Remove items from this view. */
-	deselect(...items: T[]) {
+	/** Deselects matching items from an iterable. Pass a single item as `[item]`. */
+	deselect(items: Iterable<T>) {
 		this.change(items, false)
 	}
 
-	/** Replace only this subset. */
-	selectOnly(...items: T[]) {
+	/**
+	 * Replaces this subset from an iterable. Retained items keep their order.
+	 * New items follow input order, and the last accepted item becomes
+	 * the Shift-selection anchor.
+	 * Pass a single item as `[item]`, including strings and arrays.
+	 */
+	selectOnly(items: Iterable<T>) {
+
+		// Replay one-shot iterators without losing repeated touches.
+		if (!(items instanceof Set) && !Array.isArray(items)) {
+			items = [...items]
+		}
+
 		this.limitSelectionAt(items)
-		this.select(...items)
+		this.change(items, true)
 	}
 
-	/** Remove members outside the supplied range. */
+	/** Removes selected items outside the supplied range. */
 	limitSelectionAt(items: Iterable<T>) {
-		this.change(this.outside(new Set(items)), false, false)
+		let keep = items instanceof Set ? items : new Set(items)
+		this.change(this.outside(keep), false, false)
 	}
 
 	/** Stream removal candidates. The mutation applies the subset restriction once. */
@@ -215,7 +249,7 @@ export class Selections<T = any> extends EventFirer<SelectionEvents<T>> implemen
 			this.toggleSelect(allData[index])
 		}
 		else {
-			this.selectOnly(allData[index])
+			this.selectOnly([allData[index]])
 		}
 	}
 

@@ -362,3 +362,13 @@ describe('Patch invariants', () => {
 		expect(onChange).not.toHaveBeenCalled()
 	})
 })
+
+it('retains original references for an outer rollback independently of undo', () => {
+	let before = {x: 1}
+	let data = {rows: [before]}
+	let patch = new JSONPatcher().splice(['rows'], 0, 1, [{x: 2}]).toPatch()
+	let result = JSONPatcher.apply(data, patch, {strict: true, retainRollback: true, generateUndo: false})
+	expect(result.undo).toEqual([])
+	result.rollback!()
+	expect(data.rows[0]).toBe(before)
+})

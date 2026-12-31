@@ -87,9 +87,7 @@ class PatchApplication {
 		}
 		catch (error) {
 			if (this.rollback) {
-				for (let restore of this.rollback.reverse()) {
-					restore()
-				}
+				restoreReferences(this.rollback)
 			}
 
 			throw error
@@ -101,7 +99,14 @@ class PatchApplication {
 			}
 		}
 
-		return {data, undo: this.undo?.reverse() ?? []}
+		let result: JSONPatchApplyResult<T> = {data, undo: this.undo?.reverse() ?? []}
+		let changes = this.rollback
+		
+		if (changes && this.options.retainRollback) {
+			result.rollback = () => restoreReferences(changes)
+		}
+
+		return result
 	}
 
 	/** Resolve a field or collection relative to the current root. */
@@ -488,4 +493,11 @@ class PatchApplication {
 function move(array: unknown[], from: number, to: number) {
 	let [item] = array.splice(from, 1)
 	array.splice(to, 0, item)
+}
+
+/** Restores original values in reverse order and releases the captured references. */
+function restoreReferences(changes: (() => void)[]) {
+	while (changes.length) {
+		changes.pop()!()
+	}
 }
