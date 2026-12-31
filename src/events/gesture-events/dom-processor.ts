@@ -58,8 +58,9 @@ export class DOMProcessor<E> extends EventFirer<E> {
 			}
 		}
 
-		for (let touch of Array.from(event.changedTouches)) {
-			this.recognizer.feed(event.type, event, touch, event.timeStamp, event.changedTouches)
+		let touches = event.changedTouches
+		for (let i = 0; i < touches.length; i++) {
+			this.recognizer.feed(event.type, event, touches[i], event.timeStamp, touches)
 		}
 	}
 
