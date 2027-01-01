@@ -55,8 +55,8 @@ export function once(trigger: Element, popup: Element, callback: () => void, opt
 /** Manages a `trigger -> popup` pair. */
 class PopupController {
 
-	/** Whether mouse on popup trigger oe content. */
-	private mouseOn: boolean = false
+	/** Whether a hovering pointer is over the trigger or popup. */
+	private pointerInside: boolean = false
 		
 	/** Trigger element. */
 	readonly trigger: Element
@@ -79,46 +79,53 @@ class PopupController {
 		this.timeout = new Timeout(this.onTimeout.bind(this), delay)
 
 		if (options.mouseIn) {
-			this.onMouseAlreadyIn()
+			this.onPointerEnter()
 		}
 
 		for (let el of [trigger, content]) {
-			DOMEvents.on(el, 'mouseenter', this.onMouseEnter, this)
-			DOMEvents.on(el, 'mouseleave', this.onMouseLeave, this)
+			DOMEvents.on(el, 'pointerenter', this.onPointerEnter, this)
+			DOMEvents.on(el, 'pointerleave', this.onPointerLeave, this)
 		}
 
-		// `mouseleave` is not trustable when element moves out of cursor.
-		DOMEvents.on(document, 'mousemove', this.onDOMMouseMove, this)
+		// Layout changes can move the popup away without firing pointerleave.
+		DOMEvents.on(document, 'pointermove', this.onPointerMove, this)
 	}
 
-	private onMouseAlreadyIn() {
-		this.mouseOn = true
-		PopupStacker.onEnter(this.trigger, this.content)
-	}
+	/** Cancels a pending hide when the pointer returns to either element. */
+	private onPointerEnter(event?: PointerEvent) {
+		if (event?.pointerType === 'touch') {
+			return
+		}
 
-	private onMouseEnter() {
-		this.mouseOn = true
+		this.pointerInside = true
 		this.timeout.cancel()
 		PopupStacker.onEnter(this.trigger, this.content)
 	}
 
-	private onMouseLeave() {
-		this.mouseOn = false
-		this.timeout.reset()
-		PopupStacker.onLeave(this.trigger)
+	/** Keeps the hover lock when moving directly between the trigger and popup. */
+	private onPointerLeave(event: PointerEvent) {
+		if (event.pointerType !== 'touch' && !this.contains(event.relatedTarget)) {
+			this.leave()
+		}
 	}
 
-	private onDOMMouseMove(e: MouseEvent) {
-
-		if (!this.mouseOn || !e.target) {
-			return
+	/** Detects a missed leave after the hovered element moves. */
+	private onPointerMove(event: PointerEvent) {
+		if (this.pointerInside && event.pointerType !== 'touch' && !this.contains(event.target)) {
+			this.leave()
 		}
+	}
 
-		// Triggers mouse leave.
-		let target = e.target as Element
-		if (!this.trigger.contains(target) && !this.content.contains(target)) {
-			this.onMouseLeave()
-		}
+	/** Whether the pointer target belongs to this popup pair. */
+	private contains(target: EventTarget | null): boolean {
+		return this.trigger.contains(target as Node | null) || this.content.contains(target as Node | null)
+	}
+
+	/** Releases the lock before the next pointerenter checks for a reusable popup. */
+	private leave() {
+		this.pointerInside = false
+		this.timeout.reset()
+		PopupStacker.onLeave(this.trigger)
 	}
 
 	private onTimeout() {
@@ -134,7 +141,7 @@ class PopupController {
 
 	/** After released delivering lock. */
 	private onDeliveryReleased() {
-		if (!this.mouseOn) {
+		if (!this.pointerInside) {
 			this.finish()
 		}
 	}
@@ -149,11 +156,11 @@ class PopupController {
 		this.timeout.cancel()
 
 		for (let el of [this.trigger, this.content]) {
-			DOMEvents.off(el, 'mouseenter', this.onMouseEnter, this)
-			DOMEvents.off(el, 'mouseleave', this.onMouseLeave, this)
+			DOMEvents.off(el, 'pointerenter', this.onPointerEnter, this)
+			DOMEvents.off(el, 'pointerleave', this.onPointerLeave, this)
 		}
 
-		DOMEvents.off(document, 'mousemove', this.onDOMMouseMove, this)
+		DOMEvents.off(document, 'pointermove', this.onPointerMove, this)
 		PopupStacker.destroy(this.trigger)
 	}
 }
