@@ -78,14 +78,14 @@ export class MedianHeap<T> {
 			}
 		}
 
-		// Put right.
+		// Insert before rebalancing because the new value may be the right minimum.
 		else {
-			if (this.left.size === this.right.size) {
+			this.right.add(value)
+
+			if (this.right.size > this.left.size) {
 				let toMove = this.right.popHead()!
 				this.left.add(toMove)
 			}
-
-			this.right.add(value)
 		}
 	}
 
